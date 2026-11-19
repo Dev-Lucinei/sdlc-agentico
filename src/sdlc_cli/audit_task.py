@@ -1,0 +1,524 @@
+"""Implementação de `sdlc audit-task` — auditoria end-to-end de uma task.
+
+Stdlib only (sqlite3, json, argparse, sys, os, pathlib). Reusa
+src/persistence.py, src/contract_validator.py e src/state.py (sem duplicar lógica).
+Read-only: não escreve em .agents/ nem em src/.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from src.contract_validator import validate as validate_contract
+from src.persistence import PersistenceDB, create_test_db
+from src.state import validate_transition
+
+KNOWN_STATUSES = {
+    "todo",
+    "ready",
+    "in_progress",
+    "done",
+    "partial",
+    "blocked",
+    "completed",
+    "approved",
+    "rejected",
+    "pending",
+    "condicional",
+    "recebendo",
+    "emitindo",
+}
+
+EVENT_RUN_STARTED = "run.started"
+EVENT_RUN_EMITTED = "run.emitted"
+EVENT_RUN_DONE = "run.done"
+EVENT_APPROVAL_GRANTED = "approval.granted"
+EVENT_STATE_TRANSITION = "state.transition"
+
+
+def _payload(ev: dict[str, Any]) -> dict[str, Any]:
+    p = ev.get("payload")
+    if isinstance(p, dict):
+        return p
+    return {}
+
+
+def _task_id_of(ev: dict[str, Any]) -> str | None:
+    p = _payload(ev)
+    if isinstance(p.get("task_id"), str):
+        return p["task_id"]
+    t = p.get("task")
+    if isinstance(t, dict) and isinstance(t.get("id"), str):
+        return t["id"]
+    if isinstance(t, str):
+        return t
+    return None
+
+
+def _events_for_task(db: PersistenceDB, task_id: str) -> list[dict[str, Any]]:
+    all_events = db.list_events()
+    out: list[dict[str, Any]] = []
+    for ev in all_events:
+        if _task_id_of(ev) == task_id:
+            out.append(ev)
+    return out
+
+
+def _task_exists(db: PersistenceDB, task_id: str) -> bool:
+    if db.get_task(task_id) is not None:
+        return True
+    return len(_events_for_task(db, task_id)) > 0
+
+
+def _has_run_done(events: list[dict[str, Any]]) -> bool:
+    return any(e.get("event_type") == EVENT_RUN_DONE for e in events)
+
+
+def _non_empty(value: Any) -> bool:
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.strip() != ""
+    if isinstance(value, (list, tuple, dict, set)):
+        return len(value) > 0
+    return True
+
+
+def _resolve_db(db: Any = None, db_path: Any = None) -> PersistenceDB:
+    if isinstance(db, PersistenceDB):
+        return db
+    path = db_path
+    if path is None:
+        env = os.environ.get("SDLC_DB_PATH") or os.environ.get("SDLC_AGENTICO_DB")
+        if env:
+            path = env
+    if path is not None:
+        p = Path(path)
+        if p.is_file():
+            return PersistenceDB(path=p)
+    return create_test_db()
+
+
+def _check_chain(db: PersistenceDB, events: list[dict[str, Any]]) -> dict[str, Any]:
+    result = db.verify_chain()
+    if result.ok:
+        return {
+            "n": 1,
+            "name": "Event chain integrity",
+            "status": "PASS",
+            "details": f"{result.eventos_verificados} events, chain válido",
+        }
+    return {
+        "n": 1,
+        "name": "Event chain integrity",
+        "status": "FAIL",
+        "details": (
+            f"chain quebrada no rowid={result.primeiro_elo_invalido} "
+            f"({result.eventos_verificados} verificados)"
+        ),
+    }
+
+
+def _check_correlation(events: list[dict[str, Any]]) -> dict[str, Any]:
+    if not events:
+        return {"n": 2, "name": "Correlation chain", "status": "PASS",
+                "details": "0 events"}
+    cids: list[str] = []
+    missing = 0
+    for ev in events:
+        p = _payload(ev)
+        cid = p.get("correlation_id")
+        if not isinstance(cid, str) or not cid:
+            corr = p.get("correlation")
+            if isinstance(corr, dict) and isinstance(corr.get("id"), str):
+                cid = corr["id"]
+        if isinstance(cid, str) and cid:
+            cids.append(cid)
+        else:
+            missing += 1
+    if missing and not cids:
+        return {"n": 2, "name": "Correlation chain", "status": "PASS",
+                "details": f"{len(events)} events, sem correlation_id (n/a)"}
+    if missing:
+        return {"n": 2, "name": "Correlation chain", "status": "FAIL",
+                "details": f"{missing} events sem correlation_id"}
+    distinct = set(cids)
+    if len(distinct) > 1:
+        return {"n": 2, "name": "Correlation chain", "status": "FAIL",
+                "details": f"{len(distinct)} correlation_ids distintos"}
+    return {"n": 2, "name": "Correlation chain", "status": "PASS",
+            "details": f"{len(events)}/{len(events)} events linked"}
+
+
+def _check_envelope(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    started = [e for e in events if e.get("event_type") == EVENT_RUN_STARTED]
+    violations: list[dict[str, Any]] = []
+    if not started:
+        return ({"n": 3, "name": "Envelope validity", "status": "SKIP",
+                 "details": "no run.started"}, violations)
+    total = 0
+    failed = 0
+    for ev in started:
+        p = _payload(ev)
+        candidate = None
+        if isinstance(p.get("envelope"), (dict,)):
+            candidate = p["envelope"]
+        elif p.get("schema_name") == "sdlc.task.delegation":
+            candidate = p
+        if candidate is None:
+            # sem envelope referenciado -> skip this event
+            continue
+        total += 1
+        errs = validate_contract(candidate)
+        if errs:
+            failed += 1
+            violations.append({
+                "event_id": ev.get("event_id"),
+                "check": 3,
+                "reason": "; ".join(errs),
+            })
+    if failed:
+        return ({"n": 3, "name": "Envelope validity", "status": "FAIL",
+                 "details": f"{failed} violation(s) in {total} envelope(s)"},
+                violations)
+    detail = f"{total} envelope(s) válidos" if total else "no envelopes referenced"
+    return ({"n": 3, "name": "Envelope validity", "status": "PASS",
+             "details": detail}, violations)
+
+
+def _check_summary(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    emitted = [e for e in events if e.get("event_type") == EVENT_RUN_EMITTED]
+    violations: list[dict[str, Any]] = []
+    if not emitted:
+        return ({"n": 4, "name": "Summary validity", "status": "SKIP",
+                 "details": "no run.emitted"}, violations)
+    total = 0
+    failed = 0
+    for ev in emitted:
+        p = _payload(ev)
+        candidate = None
+        if isinstance(p.get("summary"), dict):
+            candidate = p["summary"]
+        elif p.get("schema_name") == "sdlc.subagent.summary":
+            candidate = p
+        if candidate is None:
+            continue
+        total += 1
+        errs = validate_contract(candidate)
+        if errs:
+            failed += 1
+            violations.append({
+                "event_id": ev.get("event_id"),
+                "check": 4,
+                "reason": "; ".join(errs),
+            })
+    if failed:
+        return ({"n": 4, "name": "Summary validity", "status": "FAIL",
+                 "details": f"{failed} violation(s) in {total} summary(ies)"},
+                violations)
+    detail = f"{total} summary(ies) válidos" if total else "no summaries referenced"
+    return ({"n": 4, "name": "Summary validity", "status": "PASS",
+             "details": detail}, violations)
+
+
+def _check_transitions(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    violations: list[dict[str, Any]] = []
+    trans_events = [e for e in events if e.get("event_type") == EVENT_STATE_TRANSITION]
+    # também considera eventos com from_status/to_status
+    candidates = list(trans_events)
+    for e in events:
+        if e in candidates:
+            continue
+        p = _payload(e)
+        if "from_status" in p and "to_status" in p:
+            candidates.append(e)
+    if not candidates:
+        return ({"n": 5, "name": "State transition legality", "status": "PASS",
+                 "details": "0 transitions"}, violations)
+    total = len(candidates)
+    failed = 0
+    for ev in candidates:
+        p = _payload(ev)
+        fs = p.get("from_status") or p.get("from")
+        ts = p.get("to_status") or p.get("to")
+        if not isinstance(fs, str) or not isinstance(ts, str):
+            continue
+        ac = p.get("autonomy_class")
+        mc = bool(p.get("manual_confirmation", False))
+        if fs not in KNOWN_STATUSES or ts not in KNOWN_STATUSES:
+            failed += 1
+            violations.append({"event_id": ev.get("event_id"), "check": 5,
+                               "reason": f"status desconhecido: {fs} -> {ts}"})
+            continue
+        ok, reason = validate_transition(fs, ts, autonomy_class=ac, manual_confirmation=mc)
+        if not ok:
+            failed += 1
+            violations.append({"event_id": ev.get("event_id"), "check": 5,
+                               "reason": reason or f"transição ilegal: {fs} -> {ts}"})
+    if failed:
+        return ({"n": 5, "name": "State transition legality", "status": "FAIL",
+                 "details": f"{failed}/{total} transição(ões) ilegal(is)"},
+                violations)
+    return ({"n": 5, "name": "State transition legality", "status": "PASS",
+             "details": f"{total}/{total} transições legais"}, violations)
+
+
+def _check_evidence(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    done_events = [e for e in events if e.get("event_type") == EVENT_RUN_DONE]
+    violations: list[dict[str, Any]] = []
+    if not done_events:
+        return ({"n": 6, "name": "Evidence presence", "status": "SKIP",
+                 "details": "no run.done"}, violations)
+    failed = 0
+    for ev in done_events:
+        p = _payload(ev)
+        val = p.get("evidencia")
+        if val is None:
+            val = p.get("evidence")
+        if not _non_empty(val):
+            failed += 1
+            violations.append({"event_id": ev.get("event_id"), "check": 6,
+                               "reason": "evidencia ausente ou vazia"})
+    if failed:
+        return ({"n": 6, "name": "Evidence presence", "status": "FAIL",
+                 "details": f"{failed}/{len(done_events)} run.done sem evidência"},
+                violations)
+    return ({"n": 6, "name": "Evidence presence", "status": "PASS",
+             "details": f"{len(done_events)}/{len(done_events)} com evidência"},
+            violations)
+
+
+def _check_approval(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    approvals = [e for e in events if e.get("event_type") == EVENT_APPROVAL_GRANTED]
+    violations: list[dict[str, Any]] = []
+    if not approvals:
+        return ({"n": 7, "name": "Approval traceability", "status": "SKIP",
+                 "details": "no approval.granted"}, violations)
+    failed = 0
+    for ev in approvals:
+        p = _payload(ev)
+        missing = []
+        # decided_by
+        dbv = p.get("decided_by")
+        if dbv is None:
+            mr = p.get("machine_readable")
+            if isinstance(mr, dict):
+                dbv = mr.get("decided_by")
+        if not _non_empty(dbv):
+            missing.append("decided_by")
+        # decided_at
+        dat = p.get("decided_at")
+        if dat is None:
+            mr = p.get("machine_readable")
+            if isinstance(mr, dict):
+                dat = mr.get("decided_at")
+        if not _non_empty(dat):
+            missing.append("decided_at")
+        # evidence
+        evd = p.get("evidence")
+        if evd is None:
+            evd = p.get("evidencia")
+        if evd is None:
+            mr = p.get("machine_readable")
+            if isinstance(mr, dict):
+                evd = mr.get("evidence") or mr.get("evidencia")
+        if not _non_empty(evd):
+            missing.append("evidence")
+        if missing:
+            failed += 1
+            violations.append({"event_id": ev.get("event_id"), "check": 7,
+                               "reason": "missing: " + ", ".join(missing)})
+    if failed:
+        return ({"n": 7, "name": "Approval traceability", "status": "FAIL",
+                 "details": f"{failed}/{len(approvals)} approval(s) incompletos"},
+                violations)
+    return ({"n": 7, "name": "Approval traceability", "status": "PASS",
+             "details": f"{len(approvals)}/{len(approvals)} rastreáveis"}, violations)
+
+
+def _check_idempotency(db: PersistenceDB, events: list[dict[str, Any]]) -> dict[str, Any]:
+    keyed = [e for e in events if e.get("idempotency_key") is not None]
+    # duplicates across task
+    seen: set[str] = set()
+    dup = 0
+    for ev in keyed:
+        k = ev.get("idempotency_key")
+        if k in seen:
+            dup += 1
+        seen.add(str(k))
+    if dup:
+        return {"n": 8, "name": "Idempotency integrity", "status": "FAIL",
+                "details": f"{dup} idempotency_key duplicada(s)"}
+    return {"n": 8, "name": "Idempotency integrity", "status": "PASS",
+            "details": f"{len(keyed)} keyed event(s), dedupe consistente"}
+
+
+def audit_task(db: Any, task_id: str) -> dict[str, Any]:
+    """Executa os 8 checks. Retorna dict com verdict, checks, violations, chain_summary."""
+    db = _resolve_db(db=db)
+    violations: list[dict[str, Any]] = []
+    if not _task_exists(db, task_id):
+        return {
+            "task_id": task_id,
+            "verdict": "NO_TASK",
+            "checks": [],
+            "violations": [],
+            "chain_summary": {"events": 0, "chain_ok": db.verify_chain().ok},
+        }
+
+    events = _events_for_task(db, task_id)
+    chain_result = db.verify_chain()
+
+    checks: list[dict[str, Any]] = []
+    # 1
+    c1 = _check_chain(db, events)
+    checks.append(c1)
+    if c1["status"] == "FAIL":
+        violations.append({"event_id": None, "check": 1,
+                           "reason": c1["details"]})
+    # 2
+    c2 = _check_correlation(events)
+    checks.append(c2)
+    if c2["status"] == "FAIL":
+        violations.append({"event_id": None, "check": 2, "reason": c2["details"]})
+    # 3
+    c3, v3 = _check_envelope(events)
+    checks.append(c3)
+    violations.extend(v3)
+    # 4
+    c4, v4 = _check_summary(events)
+    checks.append(c4)
+    violations.extend(v4)
+    # 5
+    c5, v5 = _check_transitions(events)
+    checks.append(c5)
+    violations.extend(v5)
+    # 6
+    c6, v6 = _check_evidence(events)
+    checks.append(c6)
+    violations.extend(v6)
+    # 7
+    c7, v7 = _check_approval(events)
+    checks.append(c7)
+    violations.extend(v7)
+    # 8
+    c8 = _check_idempotency(db, events)
+    checks.append(c8)
+    if c8["status"] == "FAIL":
+        violations.append({"event_id": None, "check": 8, "reason": c8["details"]})
+
+    has_run_done = _has_run_done(events)
+    any_fail = any(c.get("status") == "FAIL" for c in checks)
+
+    if any_fail:
+        verdict = "FAIL"
+    elif not has_run_done:
+        verdict = "INCOMPLETE"
+    else:
+        verdict = "PASS"
+
+    return {
+        "task_id": task_id,
+        "verdict": verdict,
+        "checks": checks,
+        "violations": violations,
+        "chain_summary": {"events": len(events), "chain_ok": chain_result.ok},
+    }
+
+
+def timeline(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ordered = sorted(events, key=lambda e: e.get("timestamp", ""))
+    out = []
+    for e in ordered:
+        p = _payload(e)
+        out.append({
+            "timestamp": e.get("timestamp"),
+            "event_type": e.get("event_type"),
+            "event_id": e.get("event_id"),
+            "evidence": p.get("evidencia") or p.get("evidence"),
+        })
+    return out
+
+
+def run_audit(
+    task_id: str,
+    db: Any = None,
+    db_path: Any = None,
+    replay: bool = False,
+) -> tuple[dict[str, Any], int]:
+    db_obj = _resolve_db(db=db, db_path=db_path)
+    result = audit_task(db_obj, task_id)
+    if replay:
+        evs = _events_for_task(db_obj, task_id)
+        result = dict(result)
+        result["timeline"] = timeline(evs)
+    exit_code = 6 if result["verdict"] == "FAIL" else 0
+    return result, exit_code
+
+
+def _render_text(result: dict[str, Any], replay: bool = False) -> str:
+    lines: list[str] = []
+    lines.append(f"Audit: task {result['task_id']}")
+    lines.append(f"Verdict: {result['verdict']}")
+    lines.append("")
+    lines.append("Checks:")
+    for c in result.get("checks", []):
+        st = c.get("status")
+        bracket = "[✓]" if st == "PASS" else ("[✗]" if st == "FAIL" else "[ ]")
+        lines.append(f"  {bracket} {c['n']}. {c['name']:<28} ({c.get('details','')})")
+    lines.append("")
+    vlist = result.get("violations", [])
+    if vlist:
+        lines.append("Violations:")
+        for v in vlist:
+            eid = v.get("event_id")
+            prefix = f"{eid}: " if eid else ""
+            lines.append(f"  - {prefix}{v.get('reason')}")
+        lines.append("")
+    cs = result.get("chain_summary", {})
+    lines.append(f"Chain: {cs.get('events', 0)} events, ok={cs.get('chain_ok')}")
+    if replay and result.get("timeline"):
+        lines.append("")
+        lines.append("Timeline:")
+        for t in result["timeline"]:
+            lines.append(f"  {t.get('timestamp')}  {t.get('event_type')}  {t.get('event_id')}")
+    lines.append("")
+    lines.append("Evidence: run `sdlc_cli audit-task --task-id X --json` para detalhes")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Audita uma task end-to-end.")
+    sub = parser.add_subparsers(dest="command")
+    p = sub.add_parser("audit-task", help="Audita uma task.")
+    p.add_argument("--task-id", required=True)
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--replay", action="store_true")
+    p.add_argument("--db", default=None)
+    args = parser.parse_args(argv)
+
+    if args.command != "audit-task":
+        parser.print_help()
+        return 0
+
+    result, exit_code = run_audit(
+        task_id=args.task_id,
+        db_path=args.db,
+        replay=args.replay,
+    )
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(_render_text(result, replay=args.replay))
+
+    return exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
