@@ -3,7 +3,7 @@ title: "PROPOSTA — Decisão de contrato N6: divergências ADR-005 × docs/10 �
 date: "2026-11-19"
 project: "sdlc-agentico"
 source: "executor operacional (tarefa #4 — proposta, não decisão)"
-status: "proposta — decisão humana pendente"
+status: "aceita conceitualmente em 2026-11-19 (Mantenedor): Opção B; implementação adiada para após freeze+4 tarefas"
 ---
 
 # PROPOSTA — Contrato N6: divergências entre ADR-005, docs/10 e schema v1.0.0
@@ -83,3 +83,19 @@ Ressalvas honestas:
   exigiria change set próprio (schema + validador + testes + docs), com decisão humana.
 
 **Nada foi aplicado. Aguardando escolha do Mantenedor (Classe C).**
+
+
+## Decisão do Mantenedor (2026-11-19)
+
+**Opção B aceita conceitualmente** (bump schema 1.0.0 → 1.1: 4 camadas + `gate_status`).
+
+**Implementação ADIADA** para após cumprir AMBOS:
+1. 4 semanas de freeze de governança (sem novas DECs estruturais)
+2. 4 tarefas reais executadas (não-governança)
+
+**Justificativa (Mantenedor):** testar 1.0.0 em uso antes de trocar por 1.1 teórico;
+freeze + uso real expõem se as 4 divergências importam em prática.
+
+**Nada foi implementado em 2026-11-19.** Esta é decisão conceitual, não implementação.
+
+— Decidido por: Lucinei (Mantenedor, Classe C)

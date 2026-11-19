@@ -3,7 +3,7 @@ title: "PROPOSTA — Reclassificação de DECs Classe C (2026-11-19)"
 date: "2026-11-19"
 project: "sdlc-agentico"
 source: "executor operacional (tarefa #3 — proposta, não decisão)"
-status: "proposta — decisão humana pendente"
+status: "aceita parcialmente em 2026-11-19 (Mantenedor): A+B integral + DEC-034 → B; DEC-004/023/024 mantidas em C"
 ---
 
 # PROPOSTA — Reclassificação de DECs Classe C (2026-11-19)
@@ -89,3 +89,32 @@ Nenhuma dessas extrapolações está proposta aqui — apenas sinalizadas para o
 - Pauta DECs (009–012) permanecem B independente da reclassificação das decisões que
   as ratificaram (019–022).
 - **Nada foi aplicado.** Esta proposta aguarda decisão humana (Classe C).
+
+
+## Decisão do Mantenedor (2026-11-19)
+
+**Aplicado:**
+
+| Categoria | DECs | Ação |
+|---|---|---|
+| A (7) | DEC-002, 019, 020, 021, 022, 035, 036 | Reclassificadas → B |
+| B (6) | DEC-001, 009, 010, 011, 012, 026 | Reclassificadas → B |
+| D parcial | DEC-034 | Reclassificada → B (desbloqueio, não irreversível) |
+| D parcial | DEC-004 (LICENSE) | Mantida em C — propriedade intelectual não reversível de fato |
+| C | DEC-023 (segredos) | Mantida em C — segurança vinculante, não cerimônia |
+| C | DEC-024 (baseline v0 + F-ÚNICO-2) | Mantida em C — início de fase é irreversível-ish |
+| C (resto, 10) | DEC-003, 005, 006, 018, 029, 030, 031, 032, 033, 037 | Mantidas em C |
+
+**Resultado:** 27 → 13 Classe C (27 − 7 − 6 − 1 = 13).
+
+**Meta ≤10 não atingida** — decisão humana consciente, não limitação da proposta.
+Os 13 Classe C restantes são decisões reais: fundacionais (003, 005, 006, 018),
+estruturais (029, 031, 037), de valor (030), de fase (024), técnicas irreversíveis
+(033) e políticas (023). Reavaliar após as 4 tarefas reais.
+
+**Nota operacional:** esta decisão NÃO altera o campo Classe na coluna do índice
+`.agents/DECISIONS.md` (que é registro histórico). A nova classe vale para governança
+prospectiva — próximo DEC similar a um reclassificado pode ser tratado como B. O
+índice continua mostrando a classe original (registro histórico).
+
+— Decidido por: Lucinei (Mantenedor, Classe C)
