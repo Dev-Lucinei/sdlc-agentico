@@ -24,7 +24,7 @@ Modo documental/técnico com change control obrigatório. Capacidade: ver `docs/
 | F2.4 | Revisão de riscos e change control (semanal) | PM (R) | Mantenedor (A) | contínuo | `in_progress` |
 | F2.5 | Aceite de valor (PO) sobre incrementos concluídos | PO (A/R) | PO | sob demanda | `todo` (aguarda `done`) |
 
-**Total estimado (F2.1+F2.2):** ~3,9d equivalente **não cabe em 1 semana** ao ritmo de capacidade vigente (`docs/00` §0; ≈0,5–1 dia útil/semana ⇒ ~4–8 semanas de calendário para F2.1+F2.2) — **re-planejar com janela realista ou reduzir escopo**; re-baseline rolling-wave sob demanda; nenhum prazo prometido sem buffer. E4 (F2.3) entra em iteração seguinte.
+**Total estimado (F2.1+F2.2):** ~3,9d equivalente **não cabe em 1 semana** ao ritmo de capacidade vigente (`docs/00` §0; ≈0,5–1 dia útil/semana ⇒ ~4–8 semanas de calendário). **Re-escopo por DEC-032 (2026-11-18):** Onda 1 = F2.1 + F2.4; Onda 2 = F2.2 remanescente (KPI-4/KPI-5 + E4/IDs correlacionáveis). Re-baseline rolling-wave sob demanda; nenhum prazo prometido sem buffer. E4 (F2.3) entra em iteração seguinte.
 
 **Dependências críticas (não bloqueantes):** handoff PR→aceite PO e AC Given/When/Then — **materializados** (DEC-026, 2026-11-17; aceite formal DEC-030, 2026-11-18, Classe C); KPIs instrumentáveis (KPI-4/KPI-5) e IDs correlacionáveis (E4) permanecem `[LACUNA]`, com plano de resolução em F2.2 (Onda 2). **Escopo F2.2 pós-DEC-032 (Onda 1 = F2.1+F2.4; Onda 2 = F2.2 remanescente — KPI-4/KPI-5 e E4/IDs correlacionáveis): ver DEC-032 (2026-11-18, Classe C).**
 
