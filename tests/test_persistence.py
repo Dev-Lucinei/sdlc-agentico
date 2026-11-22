@@ -4,11 +4,14 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from src.persistence import (
     PersistenceDB,
     compute_hash,
     create_persistence_db,
     create_test_db,
+    dedupe_events_by_key,
 )
 
 
@@ -273,8 +276,6 @@ def test_unique_index_falha_clara_com_duplicatas_preexistentes(tmp_path: Path) -
 def test_insert_event_same_event_id_sem_key_relanca_e_nao_corrompe() -> None:
     """DEC-033 §c: falha de INSERT (PK duplicada, sem key) é logada e re-levantada —
     nunca engolida. O evento original permanece e o chain hash fica íntegro."""
-    import pytest
-
     db = create_test_db()
     try:
         db.insert_event("e", {"n": 1}, event_id="fixed-id")
@@ -284,3 +285,151 @@ def test_insert_event_same_event_id_sem_key_relanca_e_nao_corrompe() -> None:
         assert db.verify_chain().ok is True
     finally:
         db.close()
+
+
+# --- LAC-IDEMP-03 / AC-03.* (Subtarefa D) ------------------------------------
+
+
+def test_list_events_keyless_only_retorna_apenas_keyless_ordenado() -> None:
+    """AC-03.1: keyless_only=True retorna apenas idempotency_key IS NULL, rowid ASC."""
+    db = create_test_db()
+    try:
+        k1 = db.insert_event("a", {"n": 1})
+        keyed = db.insert_event("b", {"n": 2}, idempotency_key="k1")
+        k2 = db.insert_event("c", {"n": 3})
+        result = db.list_events(keyless_only=True)
+        assert [ev["event_id"] for ev in result] == [k1.event_id, k2.event_id]
+        assert all(ev["idempotency_key"] is None for ev in result)
+        assert keyed.event_id not in {ev["event_id"] for ev in result}
+    finally:
+        db.close()
+
+
+def test_list_events_default_e_keyless_false_retorna_todos() -> None:
+    """AC-03.2/03.3: default e keyless_only=False retornam todos os eventos."""
+    db = create_test_db()
+    try:
+        db.insert_event("a", {"n": 1})
+        db.insert_event("b", {"n": 2}, idempotency_key="k")
+        assert len(db.list_events()) == 2
+        assert len(db.list_events(keyless_only=False)) == 2
+        assert db.list_events() == db.list_events(keyless_only=False)
+    finally:
+        db.close()
+
+
+def test_list_events_idempotency_key_preservado() -> None:
+    """AC-03.4: filtro por idempotency_key específico preservado."""
+    db = create_test_db()
+    try:
+        db.insert_event("a", {"n": 1}, idempotency_key="k1")
+        db.insert_event("b", {"n": 2}, idempotency_key="k2")
+        db.insert_event("c", {"n": 3})
+        result = db.list_events(idempotency_key="k1")
+        assert len(result) == 1
+        assert result[0]["idempotency_key"] == "k1"
+        assert result[0]["event_type"] == "a"
+    finally:
+        db.close()
+
+
+def test_list_events_event_type_e_keyless_only_combinaveis() -> None:
+    """AC-03.5: event_type + keyless_only=True retorna interseção."""
+    db = create_test_db()
+    try:
+        db.insert_event("t", {"n": 1})
+        db.insert_event("t", {"n": 2}, idempotency_key="k")
+        db.insert_event("x", {"n": 3})
+        result = db.list_events(event_type="t", keyless_only=True)
+        assert len(result) == 1
+        assert result[0]["event_type"] == "t"
+        assert result[0]["idempotency_key"] is None
+        assert result[0]["payload"] == {"n": 1}
+    finally:
+        db.close()
+
+
+def test_list_events_keyless_only_e_idempotency_key_mutuamente_exclusivos() -> None:
+    """AC-03.6: keyless_only=True com idempotency_key não-nulo levanta ValueError."""
+    db = create_test_db()
+    try:
+        with pytest.raises(ValueError):
+            db.list_events(keyless_only=True, idempotency_key="k")
+    finally:
+        db.close()
+
+
+def test_list_events_formato_retorno_inalterado() -> None:
+    """AC-03.7: formato list[dict] com idempotency_key inalterado."""
+    db = create_test_db()
+    try:
+        db.insert_event("a", {"x": 1}, idempotency_key="k")
+        result = db.list_events()
+        assert isinstance(result, list)
+        assert len(result) == 1
+        ev = result[0]
+        assert isinstance(ev, dict)
+        assert "idempotency_key" in ev
+        assert ev["idempotency_key"] == "k"
+        assert ev["event_type"] == "a"
+        assert ev["payload"] == {"x": 1}
+        assert "event_id" in ev and "timestamp" in ev and "hash_integrity" in ev
+    finally:
+        db.close()
+
+
+# --- LAC-IDEMP-05 / AC-05.3..05.8 (Subtarefa D) ------------------------------
+
+
+def test_dedupe_events_by_key_colapsa_duplicatas_mantendo_primeira() -> None:
+    """AC-05.3: colapsa duplicatas de mesma chave não-nula, mantendo primeira."""
+    events = [
+        {"event_id": "1", "idempotency_key": "k1", "n": 1},
+        {"event_id": "2", "idempotency_key": "k1", "n": 2},
+        {"event_id": "3", "idempotency_key": "k2", "n": 3},
+    ]
+    result = dedupe_events_by_key(events)
+    assert [ev["event_id"] for ev in result] == ["1", "3"]
+
+
+def test_dedupe_events_by_key_preserva_keyless_sem_colapsar() -> None:
+    """AC-05.4: eventos com idempotency_key=None preservados sem colapsar entre si."""
+    events = [
+        {"event_id": "1", "idempotency_key": None},
+        {"event_id": "2", "idempotency_key": None},
+        {"event_id": "3", "idempotency_key": "k"},
+        {"event_id": "4", "idempotency_key": None},
+    ]
+    result = dedupe_events_by_key(events)
+    assert [ev["event_id"] for ev in result] == ["1", "2", "3", "4"]
+
+
+def test_dedupe_events_by_key_vazio() -> None:
+    """AC-05.5: lista vazia retorna lista vazia."""
+    assert dedupe_events_by_key([]) == []
+
+
+def test_dedupe_events_by_key_chaves_unicas_preserva_ordem() -> None:
+    """AC-05.6: chaves todas únicas preserva sequência/ordem."""
+    events = [
+        {"event_id": "a", "idempotency_key": "k1"},
+        {"event_id": "b", "idempotency_key": "k2"},
+        {"event_id": "c", "idempotency_key": "k3"},
+    ]
+    result = dedupe_events_by_key(events)
+    assert [ev["event_id"] for ev in result] == ["a", "b", "c"]
+    assert result == events
+    assert result is not events
+
+
+def test_dedupe_events_by_key_puro_nao_muta_entrada() -> None:
+    """AC-05.7: função pura, não muta entrada, retorna nova lista."""
+    events = [
+        {"event_id": "1", "idempotency_key": "k1"},
+        {"event_id": "2", "idempotency_key": "k1"},
+    ]
+    original = [dict(ev) for ev in events]
+    result = dedupe_events_by_key(events)
+    assert events == original
+    assert result is not events
+    assert result == [{"event_id": "1", "idempotency_key": "k1"}]

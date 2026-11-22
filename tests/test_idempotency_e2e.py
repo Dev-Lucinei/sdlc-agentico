@@ -13,11 +13,13 @@ COM idempotency_key):
 
 LACUNAS remanescentes (não corrigidas aqui — ver DEC-033 §e):
 - LAC-IDEMP-02: tasks NÃO possuem coluna idempotency_key — fora de escopo.
-- LAC-IDEMP-03: list_events(idempotency_key=None) NÃO filtra por NULL (omite a cláusula).
 - LAC-IDEMP-04: via transition_task a idempotency_key deriva do event_id
   ('transition:{task_id}:{eid}'); reentrega só é correlacionável se o chamador fixar
   event_id. Exceções de persistência NÃO são mais engolidas silenciosamente
   (log WARNING + métrica event_log_persist_failures; best-effort mantido, DEC-033 §c).
+
+Subtarefa D (2026-11-20, Classe B): LAC-IDEMP-03 resolvida via
+list_events(keyless_only=True); helper dedupe_events_by_key exportado (LAC-IDEMP-05).
 """
 
 from __future__ import annotations
@@ -25,22 +27,13 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from src.persistence import create_persistence_db, create_test_db
+from src.persistence import create_persistence_db, create_test_db, dedupe_events_by_key
 from src.state import new_state, transition_task
 
 
 def _consumer_dedupe(events: list[dict]) -> list[dict]:
     """Dedupe no consumidor (defesa em profundidade): mantém a 1ª ocorrência por key."""
-    seen: set[str] = set()
-    unique: list[dict] = []
-    for ev in events:
-        key = ev["idempotency_key"]
-        if key is not None and key in seen:
-            continue
-        if key is not None:
-            seen.add(key)
-        unique.append(ev)
-    return unique
+    return dedupe_events_by_key(events)
 
 
 # --------------------------------------------------------------- (a) eventos
@@ -155,10 +148,12 @@ def test_reexecucao_do_grafo_nao_persiste_nada_por_conta_propria() -> None:
 
 
 # ------------------------------------------------------- (e) key ausente/None
-def test_idempotency_key_none_e_aceita_sem_dedupe__lacuna_documentada() -> None:
-    """LAC-IDEMP-03: insert_event aceita idempotency_key=None (coluna nullable).
-    Keyless permanece append-only SEM dedupe; e list_events(idempotency_key=None)
-    NÃO filtra eventos-sem-chave (omite a cláusula WHERE). Comportamento vigente."""
+def test_idempotency_key_none_keyless_append_only_e_filtro_keyless_only() -> None:
+    """Keyless aceita e sem dedupe (append-only); LAC-IDEMP-03 resolvida via keyless_only.
+
+    idempotency_key=None como argumento continua significando "sem filtro" (AC-03.2);
+    keyless_only=True filtra apenas eventos com idempotency_key IS NULL (AC-03.1/03.3).
+    """
     db = create_test_db()
     try:
         e1 = db.insert_event("e", {"n": 1})
@@ -169,7 +164,12 @@ def test_idempotency_key_none_e_aceita_sem_dedupe__lacuna_documentada() -> None:
         all_events = db.list_events()
         assert len(all_events) == 2
         assert {ev["idempotency_key"] for ev in all_events} == {None}
-        # Não há como consultar apenas eventos com chave nula via API pública.
+        # AC-03.2/03.3: default e keyless_only=False retornam todos.
+        assert db.list_events(keyless_only=False) == all_events
+        # AC-03.1: keyless_only=True retorna apenas keyless, ordenados por rowid ASC.
+        keyless = db.list_events(keyless_only=True)
+        assert [ev["event_id"] for ev in keyless] == [e1.event_id, e2.event_id]
+        assert all(ev["idempotency_key"] is None for ev in keyless)
     finally:
         db.close()
 

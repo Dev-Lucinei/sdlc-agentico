@@ -95,3 +95,45 @@ def test_transition_task_positional_event() -> None:
     result = transition_task("tx", "done", "completed", "evx", "refx",
                              state=state, autonomy_class="A")
     assert result == "completed"
+
+
+def test_transition_deduplicated_logs_and_increments_metric() -> None:
+    """AC-05.2: chave duplicada → logger.debug + métrica event_log_persist_deduplicated."""
+    import io
+    import json
+    import logging
+
+    from src.observability import JSONFormatter, get_logger, metrics
+    from src.persistence import create_test_db
+
+    db = create_test_db()
+    try:
+        state = new_state(task_id="tdedup", autonomy_class="A")
+        state["tasks"].append({"task_id": "tdedup", "status": "todo"})
+        before = metrics.snapshot().get("event_log_persist_deduplicated", 0)
+        transition_task(
+            "tdedup", "todo", "in_progress", "ev-first", "ref",
+            state=state, db=db, persist=True, event_id="evd-fixed",
+        )
+        logger = get_logger("src.state")
+        buf = io.StringIO()
+        handler = logging.StreamHandler(buf)
+        handler.setFormatter(JSONFormatter())
+        old_level = logger.level
+        logger.addHandler(handler)
+        logger.setLevel(logging.DEBUG)
+        try:
+            result = transition_task(
+                "tdedup", "todo", "in_progress", "ev-dup", "ref",
+                state=state, db=db, persist=True, event_id="evd-fixed",
+            )
+        finally:
+            logger.setLevel(old_level)
+            logger.removeHandler(handler)
+        assert result == "in_progress"
+        after = metrics.snapshot().get("event_log_persist_deduplicated", 0)
+        assert after - before >= 1
+        records = [json.loads(line) for line in buf.getvalue().splitlines() if line.strip()]
+        assert any(r.get("event") == "state.transition.persist_deduplicated" for r in records)
+    finally:
+        db.close()

@@ -41,6 +41,7 @@ __all__ = [
     "PersistenceStore",
     "SqlitePersistence",
     "compute_hash",
+    "dedupe_events_by_key",
     "create_persistence_db",
     "create_db",
     "create_test_db",
@@ -323,7 +324,12 @@ class PersistenceDB:
         *,
         event_type: str | None = None,
         idempotency_key: str | None = None,
+        keyless_only: bool = False,
     ) -> list[dict[str, Any]]:
+        if keyless_only and idempotency_key is not None:
+            raise ValueError(
+                "keyless_only=True e idempotency_key não-nulo são mutuamente exclusivos"
+            )
         conn = self.connect()
         query = "SELECT * FROM events"
         params: list[Any] = []
@@ -334,6 +340,8 @@ class PersistenceDB:
         if idempotency_key is not None:
             clauses.append("idempotency_key = ?")
             params.append(idempotency_key)
+        if keyless_only:
+            clauses.append("idempotency_key IS NULL")
         if clauses:
             query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY rowid ASC"
@@ -597,6 +605,24 @@ class PersistenceDB:
             "lacunas": _load(row["lacunas"]),
             "created_at": row["created_at"],
         }
+
+
+def dedupe_events_by_key(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Colapsa duplicatas de mesma idempotency_key não-nula, mantendo a primeira ocorrência.
+
+    Eventos com idempotency_key None (keyless) passam todos sem colapsar entre si.
+    Preserva a ordem de entrada, não muta a entrada e retorna uma nova lista.
+    """
+    seen: set[str] = set()
+    result: list[dict[str, Any]] = []
+    for ev in events:
+        key = ev.get("idempotency_key")
+        if key is not None:
+            if key in seen:
+                continue
+            seen.add(key)
+        result.append(ev)
+    return result
 
 
 # Aliases
