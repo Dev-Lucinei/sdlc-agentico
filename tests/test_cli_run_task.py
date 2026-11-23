@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_cli_run_task_json(tmp_path: Path) -> None:
+    db_path = tmp_path / "run.db"
+    cmd = [
+        sys.executable, "-m", "sdlc_cli", "run-task",
+        "--description", "smoke",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--json",
+    ]
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = json.loads(r.stdout)
+    assert data["task_id"]
+    assert data["status"] == "done"
+    assert isinstance(data["evidence"], list)
+    assert data["evidence"]
+    assert data["db_path"] == str(db_path)
+
+
+def test_cli_run_task_db_auditable(tmp_path: Path) -> None:
+    db_path = tmp_path / "run.db"
+    cmd = [
+        sys.executable, "-m", "sdlc_cli", "run-task",
+        "--description", "audit smoke",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--json",
+    ]
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = json.loads(r.stdout)
+    task_id = data["task_id"]
+
+    audit_cmd = [
+        sys.executable, "-m", "sdlc_cli", "audit-task",
+        "--task-id", task_id,
+        "--db", str(db_path),
+        "--json",
+    ]
+    a = subprocess.run(audit_cmd, cwd=ROOT, capture_output=True, text=True)
+    assert a.returncode in (0, 6), a.stdout + a.stderr
+    audit = json.loads(a.stdout)
+    assert audit["verdict"] in ("PASS", "INCOMPLETE", "FAIL")
+    # Não deve ser FAIL catastrófico por falta de run.started/emitted/done
+    types = []
+    with (db_path).open("rb"):
+        pass
+    # Verifica presença dos eventos via auditoria/DB
+    import sqlite3
+    conn = sqlite3.connect(db_path)
+    rows = conn.execute("SELECT event_type, payload FROM events ORDER BY rowid ASC").fetchall()
+    conn.close()
+    for et, payload in rows:
+        p = json.loads(payload)
+        if p.get("task_id") == task_id:
+            types.append(et)
+    assert "run.started" in types
+    assert "run.emitted" in types
+    assert "run.done" in types
+    # se houver FAIL, que não seja por ausência desses eventos
+    if audit["verdict"] == "FAIL":
+        failed_names = [c["name"] for c in audit.get("checks", []) if c.get("status") == "FAIL"]
+        assert "Event chain integrity" not in failed_names
+        assert "Evidence presence" not in failed_names
+
+
+def test_cli_run_task_main_inprocess_json(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.run_task import main
+
+    db_path = tmp_path / "run.db"
+    code = main([
+        "--description", "inproc",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--json",
+    ])
+    captured = capsys.readouterr()
+    assert code == 0, captured.out + captured.err
+    data = json.loads(captured.out)
+    assert data["task_id"]
+    assert data["status"] == "done"
+    assert data["evidence"]
+
+
+def test_cli_run_task_main_blocked_c(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.run_task import main
+
+    db_path = tmp_path / "run-c.db"
+    code = main([
+        "--description", "blocked c",
+        "--db", str(db_path),
+        "--autonomy-class", "C",
+        "--json",
+    ])
+    captured = capsys.readouterr()
+    assert code == 1
+    data = json.loads(captured.out)
+    assert data["status"] == "blocked"
+
+
+def test_cli_main_dispatch_run_task(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.__main__ import main
+
+    db_path = tmp_path / "dispatch.db"
+    code = main([
+        "run-task",
+        "--description", "dispatch",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--json",
+    ])
+    captured = capsys.readouterr()
+    assert code == 0, captured.out + captured.err
+    data = json.loads(captured.out)
+    assert data["status"] == "done"
+
+
+def test_cli_main_dispatch_audit_task(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.__main__ import main as cli_main
+    from src.sdlc_cli.run_task import main as run_main
+
+    db_path = tmp_path / "dispatch-audit.db"
+    code = run_main([
+        "--description", "dispatch audit",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--json",
+    ])
+    out = capsys.readouterr().out
+    assert code == 0
+    task_id = json.loads(out)["task_id"]
+
+    audit_code = cli_main([
+        "audit-task",
+        "--task-id", task_id,
+        "--db", str(db_path),
+        "--json",
+    ])
+    audit_out = capsys.readouterr().out
+    assert audit_code in (0, 6)
+    audit = json.loads(audit_out)
+    assert audit["task_id"] == task_id
+
+
+def test_cli_run_task_dry_run(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.run_task import main
+
+    code = main([
+        "--description", "dry",
+        "--autonomy-class", "A",
+        "--json",
+        "--dry-run",
+    ])
+    captured = capsys.readouterr()
+    assert code == 0, captured.out + captured.err
+    data = json.loads(captured.out)
+    assert data["status"] == "done"
+    assert data["dry_run"] is True
+    assert data["db_path"] is None

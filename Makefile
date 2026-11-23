@@ -1,5 +1,5 @@
 # Quality gates do sdlc-agentico (D-V0-01 resolvido: Python 3.12 + pytest + ruff + mypy).
-# Thresholds absolutos: cobertura >= 50%, 0 erros criticos (pyproject.toml).
+# Thresholds: cobertura >= fail_under (pyproject.toml, vigente 80%), 0 erros criticos.
 # Sem CI/CD externo.
 
 PYTHON ?= python3

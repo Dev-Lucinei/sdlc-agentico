@@ -1,0 +1,99 @@
+"""Subcomando `run-task` — executa runner determinístico com eventos auditáveis."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import tempfile
+from typing import Any
+
+from src.runner import run_task
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Executa uma task agentica determinística.")
+    parser.add_argument("--description", required=True, help="Descrição/objetivo da task.")
+    parser.add_argument("--db", default=None, help="Caminho do SQLite para persistência.")
+    parser.add_argument(
+        "--autonomy-class",
+        default="A",
+        choices=["A", "B", "C"],
+        help="Classe de autonomia (A/B/C).",
+    )
+    parser.add_argument("--task-id", default=None, help="Task ID (opcional).")
+    parser.add_argument("--correlation-id", default=None, help="Correlation ID (opcional).")
+    parser.add_argument("--json", action="store_true", help="Emite JSON em stdout.")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Executa sem persistência permanente (usa DB temporário removido ao final).",
+    )
+    return parser
+
+
+def _emit(result: dict[str, Any], *, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+        return
+    print(f"task_id: {result.get('task_id')}")
+    print(f"status: {result.get('status')}")
+    print(f"task_status: {result.get('task_status')}")
+    print(f"correlation_id: {result.get('correlation_id')}")
+    print(f"db_path: {result.get('db_path')}")
+    print("evidence:")
+    for ev in result.get("evidence", []) or []:
+        print(f"  - {ev}")
+    if result.get("blocked_reason"):
+        print(f"blocked_reason: {result['blocked_reason']}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+
+    db_path = args.db
+    temp_db: str | None = None
+    try:
+        if args.dry_run:
+            fd, temp_db = tempfile.mkstemp(suffix=".db", prefix="sdlc-dryrun-")
+            os.close(fd)
+            db_path = temp_db
+
+        result = run_task(
+            description=args.description,
+            db_path=db_path,
+            autonomy_class=args.autonomy_class,
+            executor=None,
+            task_id=args.task_id,
+            correlation_id=args.correlation_id,
+        )
+
+        if args.dry_run:
+            result = dict(result)
+            result["dry_run"] = True
+            result["db_path"] = None
+            result["events_emitted"] = list(result.get("events_emitted") or [])
+            # não manter DB temporário
+        _emit(result, as_json=args.json)
+
+        status = result.get("status")
+        return 0 if status == "done" else 1
+    except Exception as exc:
+        err = {
+            "status": "blocked",
+            "error": str(exc),
+            "task_id": args.task_id,
+        }
+        _emit(err, as_json=args.json)
+        return 1
+    finally:
+        if temp_db and os.path.exists(temp_db):
+            try:
+                os.remove(temp_db)
+            except OSError:
+                pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

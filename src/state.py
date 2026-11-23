@@ -201,6 +201,7 @@ def transition_task(*args: Any, **kwargs: Any) -> str:
                     "evidence_ref": evidence_ref,
                     "allowed": allowed,
                     "correlation_id": cid,
+                    "autonomy_class": autonomy_class,
                 },
                 idempotency_key=f"transition:{task_id}:{eid}",
                 event_id=eid,

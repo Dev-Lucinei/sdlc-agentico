@@ -2,7 +2,25 @@
 
 from __future__ import annotations
 
-from .audit_task import main
+import sys
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "run-task":
+        from .run_task import main as run_task_main
+
+        return run_task_main(args[1:])
+    if args and args[0] == "audit-task":
+        from .audit_task import main as audit_task_main
+
+        return audit_task_main(args)
+
+    # Compat: sem subcomando explícito, delega ao audit-task (comportamento legado).
+    from .audit_task import main as audit_task_main
+
+    return audit_task_main(args)
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
