@@ -174,6 +174,28 @@ def _apply_result_to_db(
     return "blocked"
 
 
+def _build_run_metrics(
+    *,
+    started_at: str | None,
+    finished_at: str | None,
+    duration_ms: int | None,
+    status: str,
+    deduplicated_task: bool,
+    task_idempotency_key: str | None,
+    reexecution: bool | None = None,
+) -> dict[str, Any]:
+    return {
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "duration_ms": duration_ms,
+        "outcome": status,
+        "status": status,
+        "deduplicated_task": deduplicated_task,
+        "reexecution": bool(reexecution) if reexecution is not None else False,
+        "task_idempotency_key": task_idempotency_key,
+    }
+
+
 def run_task(
     *,
     description: str,
@@ -195,9 +217,12 @@ def run_task(
     executor = executor or LocalDeterministicExecutor()
 
     events_emitted: list[dict[str, str]] = []
+    run_started_at = _now_iso()
+    run_t0 = time.monotonic()
 
     with PersistenceDB(db_file) as db:
         existing = db.get_task(task_id) if caller_supplied_task_id else None
+        is_reexecution = existing is not None
         if existing is None and not caller_supplied_task_id and task_idempotency_key is None:
             # keyless sem task_id: manter comportamento atual (gera novo id)
             pass
@@ -230,6 +255,8 @@ def run_task(
                 conflict_ids_by_type = {
                     ev["event_type"]: [ev["event_id"]] for ev in events_emitted
                 }
+                finished_at = _now_iso()
+                duration_ms = int((time.monotonic() - run_t0) * 1000)
                 return {
                     "task_id": task_id,
                     "correlation_id": correlation_id,
@@ -258,6 +285,15 @@ def run_task(
                     "deduplicated_task": False,
                     "task_idempotency_key": task_idempotency_key,
                     "blocked_reason": str(exc),
+                    "metrics": _build_run_metrics(
+                        started_at=run_started_at,
+                        finished_at=finished_at,
+                        duration_ms=duration_ms,
+                        status="blocked",
+                        deduplicated_task=False,
+                        task_idempotency_key=task_idempotency_key,
+                        reexecution=False,
+                    ),
                 }
             if isinstance(ins, InsertTaskResult):
                 if ins.deduplicated:
@@ -293,6 +329,8 @@ def run_task(
                     dedupe_ids_by_type = {
                         ev["event_type"]: [ev["event_id"]] for ev in events_emitted
                     }
+                    finished_at = _now_iso()
+                    duration_ms = int((time.monotonic() - run_t0) * 1000)
                     return {
                         "task_id": original_task_id,
                         "correlation_id": correlation_id,
@@ -325,6 +363,15 @@ def run_task(
                         "deduplicated_task": True,
                         "task_idempotency_key": task_idempotency_key,
                         "original_task_id": original_task_id,
+                        "metrics": _build_run_metrics(
+                            started_at=run_started_at,
+                            finished_at=finished_at,
+                            duration_ms=duration_ms,
+                            status="done",
+                            deduplicated_task=True,
+                            task_idempotency_key=task_idempotency_key,
+                            reexecution=False,
+                        ),
                     }
                 task_id = str(ins.task_id)
 
@@ -453,6 +500,18 @@ def run_task(
     started_ids = event_ids_by_type.get("run.started") or []
     run_id: str | None = started_ids[0] if started_ids else None
 
+    finished_at = _now_iso()
+    duration_ms = int((time.monotonic() - run_t0) * 1000)
+    metrics = _build_run_metrics(
+        started_at=run_started_at,
+        finished_at=finished_at,
+        duration_ms=duration_ms,
+        status=status,
+        deduplicated_task=False,
+        task_idempotency_key=task_idempotency_key,
+        reexecution=is_reexecution,
+    )
+
     return {
         "task_id": task_id,
         "correlation_id": correlation_id,
@@ -468,4 +527,5 @@ def run_task(
         "summary_validation": summary_meta,
         "deduplicated_task": False,
         "task_idempotency_key": task_idempotency_key,
+        "metrics": metrics,
     }

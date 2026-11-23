@@ -15,6 +15,10 @@ def main(argv: list[str] | None = None) -> int:
         from .audit_task import main as audit_task_main
 
         return audit_task_main(args)
+    if args and args[0] in ("metrics", "run-metrics"):
+        from .metrics import main as metrics_main
+
+        return metrics_main(args[1:])
 
     # Compat: sem subcomando explícito, delega ao audit-task (comportamento legado).
     from .audit_task import main as audit_task_main

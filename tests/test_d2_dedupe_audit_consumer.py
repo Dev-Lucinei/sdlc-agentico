@@ -165,7 +165,13 @@ def test_d2_audit_task_dedupe_is_idempotent() -> None:
             r1, c1 = run_audit(TASK_ID, db=db2, replay=True)
             r2, c2 = run_audit(TASK_ID, db=db2, replay=True)
             assert c1 == c2 == 0
-            assert r1 == r2
+            # audit_duration_ms/metrics.audit_duration_ms são aditivos e voláteis;
+            # idempotência semântica do audit é validada sobre o restante.
+            v1, v2 = dict(r1), dict(r2)
+            for v in (v1, v2):
+                v.pop("audit_duration_ms", None)
+                v.pop("metrics", None)
+            assert v1 == v2
         finally:
             db2.close()
     finally:
@@ -214,7 +220,11 @@ def test_d2_cli_e2e_audit_task_reports_deduped_consumer(tmp_path: Path) -> None:
         assert r1["chain_summary"]["events_raw"] > r1["chain_summary"]["events"]
         c8 = next(c for c in r1["checks"] if c["n"] == 8)
         assert "colapsada(s) por dedupe defensivo" in c8["details"]
-        # prova de idempotência CLI
-        assert r1 == r2
+        # prova de idempotência CLI (campos de timing são aditivos/voláteis)
+        v1, v2 = dict(r1), dict(r2)
+        for v in (v1, v2):
+            v.pop("audit_duration_ms", None)
+            v.pop("metrics", None)
+        assert v1 == v2
     finally:
         pass

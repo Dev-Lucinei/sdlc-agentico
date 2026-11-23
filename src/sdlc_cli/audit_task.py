@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -598,12 +599,21 @@ def run_audit(
     db_path: Any = None,
     replay: bool = False,
 ) -> tuple[dict[str, Any], int]:
+    t0 = time.monotonic()
     db_obj = _resolve_db(db=db, db_path=db_path)
     result = audit_task(db_obj, task_id)
     if replay:
         evs = _events_for_task(db_obj, task_id)
         result = dict(result)
         result["timeline"] = timeline(evs)
+    audit_duration_ms = int((time.monotonic() - t0) * 1000)
+    result = dict(result)
+    result["audit_duration_ms"] = audit_duration_ms
+    prev_metrics_raw = result.get("metrics")
+    prev_metrics: dict[str, Any] = (
+        prev_metrics_raw if isinstance(prev_metrics_raw, dict) else {}
+    )
+    result["metrics"] = {**prev_metrics, "audit_duration_ms": audit_duration_ms}
     exit_code = 6 if result["verdict"] == "FAIL" else 0
     return result, exit_code
 
@@ -650,6 +660,13 @@ def _render_text(result: dict[str, Any], replay: bool = False) -> str:
         lines.append("Timeline:")
         for t in result["timeline"]:
             lines.append(f"  {t.get('timestamp')}  {t.get('event_type')}  {t.get('event_id')}")
+    metrics_raw = result.get("metrics")
+    audit_metrics: dict[str, Any] = metrics_raw if isinstance(metrics_raw, dict) else {}
+    audit_ms = result.get("audit_duration_ms", audit_metrics.get("audit_duration_ms"))
+    if audit_ms is not None:
+        ms = audit_ms
+        lines.append("")
+        lines.append(f"Audit metrics: audit_duration_ms={ms}")
     lines.append("")
     lines.append("Evidence: run `sdlc_cli audit-task --task-id X --json` para detalhes")
     return "\n".join(lines)

@@ -60,6 +60,15 @@ def _emit(result: dict[str, Any], *, as_json: bool) -> None:
     print("evidence:")
     for ev in result.get("evidence", []) or []:
         print(f"  - {ev}")
+    metrics = result.get("metrics")
+    if isinstance(metrics, dict):
+        print("metrics:")
+        print(f"  - started_at: {metrics.get('started_at')}")
+        print(f"  - finished_at: {metrics.get('finished_at')}")
+        print(f"  - duration_ms: {metrics.get('duration_ms')}")
+        print(f"  - outcome: {metrics.get('outcome')}")
+        print(f"  - deduplicated_task: {metrics.get('deduplicated_task')}")
+        print(f"  - reexecution: {metrics.get('reexecution')}")
     if result.get("blocked_reason"):
         print(f"blocked_reason: {result['blocked_reason']}")
 
