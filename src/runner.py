@@ -18,6 +18,7 @@ from .executor import (
     ExecutionResult,
     Executor,
     LocalDeterministicExecutor,
+    resolve_executor,
 )
 from .persistence import InsertTaskResult, PersistenceDB, TaskIdempotencyConflict
 from .state import AutonomyClass, new_state, transition_task
@@ -202,6 +203,8 @@ def run_task(
     db_path: str | None = None,
     autonomy_class: str = "A",
     executor: Executor | None = None,
+    executor_name: str | None = None,
+    executor_kwargs: dict[str, Any] | None = None,
     task_id: str | None = None,
     correlation_id: str | None = None,
     task_idempotency_key: str | None = None,
@@ -210,11 +213,18 @@ def run_task(
     if autonomy_class not in ("A", "B", "C"):
         raise ValueError(f"autonomy_class inválida: {autonomy_class}")
 
+    if executor is not None and executor_name is not None:
+        raise ValueError("forneça executor ou executor_name, não ambos")
+
     db_file = db_path or _default_db_path()
     caller_supplied_task_id = task_id is not None
     task_id = task_id or str(uuid.uuid4())
     correlation_id = _ensure_ulid(correlation_id) if correlation_id else _ulid()
-    executor = executor or LocalDeterministicExecutor()
+    if executor is None:
+        if executor_name is not None:
+            executor = resolve_executor(executor_name, **(executor_kwargs or {}))
+        else:
+            executor = LocalDeterministicExecutor()
 
     events_emitted: list[dict[str, str]] = []
     run_started_at = _now_iso()
