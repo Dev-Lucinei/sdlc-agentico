@@ -19,7 +19,7 @@ from .executor import (
     Executor,
     LocalDeterministicExecutor,
 )
-from .persistence import PersistenceDB
+from .persistence import InsertTaskResult, PersistenceDB, TaskIdempotencyConflict
 from .state import AutonomyClass, new_state, transition_task
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -182,12 +182,14 @@ def run_task(
     executor: Executor | None = None,
     task_id: str | None = None,
     correlation_id: str | None = None,
+    task_idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """Executa uma task e persiste eventos auditáveis."""
     if autonomy_class not in ("A", "B", "C"):
         raise ValueError(f"autonomy_class inválida: {autonomy_class}")
 
     db_file = db_path or _default_db_path()
+    caller_supplied_task_id = task_id is not None
     task_id = task_id or str(uuid.uuid4())
     correlation_id = _ensure_ulid(correlation_id) if correlation_id else _ulid()
     executor = executor or LocalDeterministicExecutor()
@@ -195,15 +197,126 @@ def run_task(
     events_emitted: list[dict[str, str]] = []
 
     with PersistenceDB(db_file) as db:
-        existing = db.get_task(task_id)
+        existing = db.get_task(task_id) if caller_supplied_task_id else None
+        if existing is None and not caller_supplied_task_id and task_idempotency_key is None:
+            # keyless sem task_id: manter comportamento atual (gera novo id)
+            pass
         if existing is None:
-            db.insert_task(
-                task_id=task_id,
-                title=description,
-                status="todo",
-                domain="run-task",
-                input_data={"description": description, "autonomy_class": autonomy_class},
-            )
+            try:
+                ins = db.insert_task(
+                    task_id=task_id if caller_supplied_task_id else None,
+                    title=description,
+                    status="todo",
+                    domain="run-task",
+                    input_data={"description": description, "autonomy_class": autonomy_class},
+                    idempotency_key=task_idempotency_key,
+                )
+            except TaskIdempotencyConflict as exc:
+                # Conflito/ambiguidade de idempotência: bloqueado, sem fusão silenciosa.
+                conflict_event = db.insert_event(
+                    "run.blocked",
+                    {
+                        "task_id": task_id,
+                        "correlation_id": correlation_id,
+                        "reason": "task_idempotency_conflict",
+                        "error": str(exc),
+                        "task_idempotency_key": task_idempotency_key,
+                    },
+                    idempotency_key=f"run.blocked:{task_id}:{correlation_id}:idemp-conflict",
+                )
+                events_emitted.append(
+                    {"event_type": "run.blocked", "event_id": conflict_event.event_id}
+                )
+                return {
+                    "task_id": task_id,
+                    "correlation_id": correlation_id,
+                    "status": "blocked",
+                    "task_status": "blocked",
+                    "evidence": [f"task_idempotency_conflict:{task_idempotency_key}"],
+                    "artifacts": [],
+                    "db_path": db_file,
+                    "events_emitted": events_emitted,
+                    "summary": {
+                        "schema_name": "sdlc.subagent.summary",
+                        "schema_version": "1.0.0",
+                        "status": "blocked",
+                        "bloqueios_riscos": [str(exc)],
+                        "decisao_pendente": "Conflito de idempotência de task (LAC-IDEMP-02/D4).",
+                        "proxima_acao_recomendada": (
+                            "Escalar conflito de idempotência; não fundir tarefas."
+                        ),
+                        "evidencia": [f"task_idempotency_conflict:{task_idempotency_key}"],
+                        "objetivo": description,
+                        "classe_autonomia": autonomy_class,
+                    },
+                    "summary_validation": {"valid": False, "errors": ["task_idempotency_conflict"]},
+                    "deduplicated_task": False,
+                    "task_idempotency_key": task_idempotency_key,
+                    "blocked_reason": str(exc),
+                }
+            if isinstance(ins, InsertTaskResult):
+                if ins.deduplicated:
+                    # Reentrega R5: mesma key/identidade compatível => dedupe explícito.
+                    original_task_id = ins.task_id
+                    task_id = original_task_id
+                    existing = db.get_task(original_task_id)
+                    dedupe_event = db.insert_event(
+                        "run.deduplicated",
+                        {
+                            "task_id": original_task_id,
+                            "correlation_id": correlation_id,
+                            "task_idempotency_key": task_idempotency_key,
+                            "deduplicated_task": True,
+                            "reason": "same_task_idempotency_key",
+                        },
+                        idempotency_key=(
+                            f"run.deduplicated:{original_task_id}:{correlation_id}:"
+                            f"{task_idempotency_key}"
+                        ),
+                    )
+                    events_emitted.append(
+                        {"event_type": "run.deduplicated", "event_id": dedupe_event.event_id}
+                    )
+                    task_status = (
+                        existing.get("status") if isinstance(existing, dict) else "unknown"
+                    )
+                    evidence = [
+                        f"task_idempotency_key={task_idempotency_key}",
+                        "deduplicated_task=True",
+                        f"original_task_id={original_task_id}",
+                    ]
+                    return {
+                        "task_id": original_task_id,
+                        "correlation_id": correlation_id,
+                        "status": "done",
+                        "task_status": task_status,
+                        "evidence": evidence,
+                        "artifacts": [],
+                        "db_path": db_file,
+                        "events_emitted": events_emitted,
+                        "summary": {
+                            "schema_name": "sdlc.subagent.summary",
+                            "schema_version": "1.0.0",
+                            "status": "done",
+                            "bloqueios_riscos": [],
+                            "decisao_pendente": None,
+                            "proxima_acao_recomendada": (
+                                "Nenhuma; task deduplicada por idempotency_key (R5)."
+                            ),
+                            "evidencia": evidence,
+                            "objetivo": description,
+                            "classe_autonomia": autonomy_class,
+                        },
+                        "summary_validation": {
+                            "valid": True,
+                            "errors": [],
+                            "skipped": "deduplicated_task",
+                        },
+                        "deduplicated_task": True,
+                        "task_idempotency_key": task_idempotency_key,
+                        "original_task_id": original_task_id,
+                    }
+                task_id = str(ins.task_id)
 
         # run.started
         started = db.insert_event(
@@ -335,4 +448,6 @@ def run_task(
         "events_emitted": events_emitted,
         "summary": summary,
         "summary_validation": summary_meta,
+        "deduplicated_task": False,
+        "task_idempotency_key": task_idempotency_key,
     }

@@ -23,6 +23,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--task-id", default=None, help="Task ID (opcional).")
     parser.add_argument("--correlation-id", default=None, help="Correlation ID (opcional).")
+    parser.add_argument(
+        "--task-idempotency-key",
+        default=None,
+        help="Idempotency key da task (LAC-IDEMP-02/D4, opcional).",
+    )
     parser.add_argument("--json", action="store_true", help="Emite JSON em stdout.")
     parser.add_argument(
         "--dry-run",
@@ -41,6 +46,10 @@ def _emit(result: dict[str, Any], *, as_json: bool) -> None:
     print(f"task_status: {result.get('task_status')}")
     print(f"correlation_id: {result.get('correlation_id')}")
     print(f"db_path: {result.get('db_path')}")
+    if "deduplicated_task" in result:
+        print(f"deduplicated_task: {result.get('deduplicated_task')}")
+    if result.get("task_idempotency_key") is not None:
+        print(f"task_idempotency_key: {result.get('task_idempotency_key')}")
     print("evidence:")
     for ev in result.get("evidence", []) or []:
         print(f"  - {ev}")
@@ -67,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             executor=None,
             task_id=args.task_id,
             correlation_id=args.correlation_id,
+            task_idempotency_key=args.task_idempotency_key,
         )
 
         if args.dry_run:

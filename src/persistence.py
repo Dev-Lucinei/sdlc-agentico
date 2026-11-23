@@ -35,6 +35,8 @@ logger = get_logger(__name__)
 __all__ = [
     "ChainVerificationResult",
     "InsertResult",
+    "InsertTaskResult",
+    "TaskIdempotencyConflict",
     "PersistenceIntegrityError",
     "restore_backup",
     "PersistenceDB",
@@ -64,6 +66,15 @@ class PersistenceIntegrityError(RuntimeError):
     """Cadeia de integridade do event log inválida (modo estrito) ou backup corrompido."""
 
 
+class TaskIdempotencyConflict(PersistenceIntegrityError):
+    """Conflito/ambiguidade de idempotência de task (LAC-IDEMP-02/D4).
+
+    Levantado quando a mesma idempotency_key já existe para uma task com
+    identidade conflitante (ex.: caller fornece task_id diferente do original).
+    Nunca ocorre fusão silenciosa.
+    """
+
+
 @dataclass(frozen=True)
 class ChainVerificationResult:
     """Resultado estruturado da verificação da cadeia SHA-256 do event log."""
@@ -85,6 +96,39 @@ class InsertResult:
 
     event_id: str
     deduplicated: bool
+
+
+@dataclass(frozen=True)
+class InsertTaskResult:
+    """Resultado de insert_task (LAC-IDEMP-02/D4).
+
+    task_id: id da task persistida — ou, quando deduplicated=True, o task_id
+    do registro ORIGINAL já existente para a mesma idempotency_key.
+    deduplicated: True quando a reentrega foi no-op deduplicado (sem fusão).
+
+    Compatibilidade retroativa: comporta-se como str do task_id em __str__,
+    __eq__ (comparável com str) e __hash__ (coerente com str). Callers legados
+    que tratam o retorno como str continuam funcionando.
+    """
+
+    task_id: str
+    deduplicated: bool
+
+    def __str__(self) -> str:
+        return self.task_id
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, (InsertTaskResult, str)):
+            other_id = other.task_id if isinstance(other, InsertTaskResult) else other
+            return self.task_id == other_id
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        return hash(self.task_id)
+
+
+# sqlite3: permite bind direto de InsertTaskResult como parâmetro.
+sqlite3.register_adapter(InsertTaskResult, str)
 
 
 def compute_hash(
@@ -187,6 +231,7 @@ class PersistenceDB:
                 input_data TEXT,
                 output_log TEXT,
                 result_path TEXT,
+                idempotency_key TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -222,6 +267,25 @@ class PersistenceDB:
                 "não foi possível criar o índice UNIQUE parcial "
                 f"ux_events_idempotency_key (duplicatas pré-existentes em "
                 f"events.idempotency_key?): {exc}"
+            ) from exc
+
+        # LAC-IDEMP-02/D4: migração aditiva backward-compatible para tasks.
+        # Adiciona coluna idempotency_key (NULL) se ausente; sem backfill destrutivo.
+        task_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()
+        }
+        if "idempotency_key" not in task_cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN idempotency_key TEXT")
+        try:
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_tasks_idempotency_key "
+                "ON tasks(idempotency_key) WHERE idempotency_key IS NOT NULL"
+            )
+        except (sqlite3.OperationalError, sqlite3.IntegrityError) as exc:
+            raise PersistenceIntegrityError(
+                "não foi possível criar o índice UNIQUE parcial "
+                f"ux_tasks_idempotency_key (duplicatas pré-existentes em "
+                f"tasks.idempotency_key?): {exc}"
             ) from exc
         conn.commit()
 
@@ -417,6 +481,12 @@ class PersistenceDB:
         return dest
 
     # ------------------------------------------------------------------ tasks
+    @staticmethod
+    def _task_id_arg(task_id: str | InsertTaskResult) -> str:
+        if isinstance(task_id, InsertTaskResult):
+            return task_id.task_id
+        return str(task_id)
+
     def insert_task(
         self,
         *,
@@ -430,8 +500,20 @@ class PersistenceDB:
         result_path: str | None = None,
         created_at: str | None = None,
         updated_at: str | None = None,
-    ) -> str:
+        idempotency_key: str | None = None,
+    ) -> InsertTaskResult:
+        """Insere task em tasks.
+
+        LAC-IDEMP-02/D4: tasks COM idempotency_key passam por dedupe atômico
+        (UNIQUE parcial ux_tasks_idempotency_key + ON CONFLICT DO NOTHING).
+        Reentrega da mesma key com identidade compatível retorna
+        InsertTaskResult(task_id=<original>, deduplicated=True), sem fusão.
+        Conflito/ambiguidade (mesma key, task_id diferente fornecido pelo
+        caller) levanta TaskIdempotencyConflict — nunca fusão silenciosa.
+        Tasks SEM key (keyless) preservam comportamento atual: insert novo.
+        """
         conn = self.connect()
+        caller_provided_task_id = task_id is not None
         tid = task_id or str(uuid.uuid4())
         now = _now()
         ca = created_at or now
@@ -445,19 +527,99 @@ class PersistenceDB:
         output_text = None if output_log is None else (
             output_log if isinstance(output_log, str) else _canonical(output_log)
         )
+
+        if idempotency_key is not None:
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                cur = conn.execute(
+                    "INSERT INTO tasks (task_id, title, status, domain, estimates, "
+                    "input_data, output_log, result_path, created_at, updated_at, "
+                    "idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?) "
+                    "ON CONFLICT(idempotency_key) WHERE idempotency_key IS NOT NULL "
+                    "DO NOTHING",
+                    (tid, title, status, domain, estimates_text, input_text,
+                     output_text, result_path, ca, ua, idempotency_key),
+                )
+                if cur.rowcount == 0:
+                    existing = conn.execute(
+                        "SELECT task_id, idempotency_key FROM tasks "
+                        "WHERE idempotency_key = ?",
+                        (idempotency_key,),
+                    ).fetchone()
+                    conn.commit()
+                    original_id = existing["task_id"] if existing else tid
+                    if caller_provided_task_id and original_id != tid:
+                        logger.warning(
+                            "insert_task conflito de idempotência: key=%s original=%s caller=%s",
+                            idempotency_key,
+                            original_id,
+                            tid,
+                            extra={
+                                "event": "persistence.insert_task.conflict",
+                                "idempotency_key": idempotency_key,
+                                "original_task_id": original_id,
+                                "caller_task_id": tid,
+                            },
+                        )
+                        raise TaskIdempotencyConflict(
+                            "conflito de idempotência de task: mesma idempotency_key "
+                            f"({idempotency_key!r}) já associada à task "
+                            f"{original_id!r}; caller forneceu task_id diferente "
+                            f"{tid!r}. Fusão silenciosa proibida (LAC-IDEMP-02/D4)."
+                        )
+                    logger.info(
+                        "insert_task deduplicado para idempotency_key=%s (task_id=%s)",
+                        idempotency_key,
+                        original_id,
+                        extra={
+                            "event": "persistence.insert_task.deduplicated",
+                            "idempotency_key": idempotency_key,
+                            "task_id": original_id,
+                        },
+                    )
+                    return InsertTaskResult(task_id=original_id, deduplicated=True)
+                conn.commit()
+            except TaskIdempotencyConflict:
+                raise
+            except Exception as exc:
+                try:
+                    conn.rollback()
+                except Exception as rollback_exc:  # noqa: BLE001
+                    logger.warning(
+                        "rollback de insert_task falhou (ignorado): %s",
+                        rollback_exc,
+                        extra={
+                            "event": "persistence.insert_task.rollback_failed",
+                            "error": str(rollback_exc),
+                        },
+                    )
+                logger.warning(
+                    "insert_task falhou (idempotency_key=%s): %s",
+                    idempotency_key,
+                    exc,
+                    extra={
+                        "event": "persistence.insert_task.failed",
+                        "idempotency_key": idempotency_key,
+                        "error": str(exc),
+                    },
+                )
+                raise
+            return InsertTaskResult(task_id=tid, deduplicated=False)
+
         conn.execute(
             "INSERT INTO tasks (task_id, title, status, domain, estimates, "
-            "input_data, output_log, result_path, created_at, updated_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "input_data, output_log, result_path, created_at, updated_at, "
+            "idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (tid, title, status, domain, estimates_text, input_text,
-             output_text, result_path, ca, ua),
+             output_text, result_path, ca, ua, None),
         )
         conn.commit()
-        return tid
+        return InsertTaskResult(task_id=tid, deduplicated=False)
 
-    def get_task(self, task_id: str) -> dict[str, Any] | None:
+    def get_task(self, task_id: str | InsertTaskResult) -> dict[str, Any] | None:
         conn = self.connect()
-        cur = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (task_id,))
+        tid = self._task_id_arg(task_id)
+        cur = conn.execute("SELECT * FROM tasks WHERE task_id = ?", (tid,))
         row = cur.fetchone()
         if row is None:
             return None
@@ -482,7 +644,12 @@ class PersistenceDB:
         cur = conn.execute(query, params)
         return [self._row_to_task(r) for r in cur.fetchall()]
 
-    def update_task(self, task_id: str, **fields: Any) -> bool:
+    def update_task(self, task_id: str | InsertTaskResult, **fields: Any) -> bool:
+        if "idempotency_key" in fields:
+            raise ValueError(
+                "update_task não permite alterar idempotency_key (LAC-IDEMP-02/D4): "
+                "mudança silenciosa proibida para evitar ambiguidade."
+            )
         allowed = {"title", "status", "domain", "estimates", "input_data",
                    "output_log", "result_path"}
         sets: list[str] = []
@@ -499,7 +666,7 @@ class PersistenceDB:
             return False
         sets.append("updated_at = ?")
         params.append(_now())
-        params.append(task_id)
+        params.append(self._task_id_arg(task_id))
         conn = self.connect()
         cur = conn.execute(
             f"UPDATE tasks SET {', '.join(sets)} WHERE task_id = ?", params
@@ -517,6 +684,12 @@ class PersistenceDB:
             except (json.JSONDecodeError, TypeError):
                 return v
 
+        idempotency_key = None
+        try:
+            idempotency_key = row["idempotency_key"]
+        except (KeyError, IndexError):
+            idempotency_key = None
+
         return {
             "task_id": row["task_id"],
             "title": row["title"],
@@ -526,6 +699,7 @@ class PersistenceDB:
             "input_data": _load(row["input_data"]),
             "output_log": _load(row["output_log"]),
             "result_path": row["result_path"],
+            "idempotency_key": idempotency_key,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }

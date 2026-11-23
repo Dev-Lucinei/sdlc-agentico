@@ -11,8 +11,11 @@ COM idempotency_key):
 - Exactly-once fim-a-fim continua NÃO adotado (ADR-003) — a fronteira de dedupe
   passa a ser garantida também na persistência para eventos com chave.
 
-LACUNAS remanescentes (não corrigidas aqui — ver DEC-033 §e):
-- LAC-IDEMP-02: tasks NÃO possuem coluna idempotency_key — fora de escopo.
+LAC-IDEMP-02 (endereçada neste ciclo, D4/Classe C sob ratificação do lote): tasks
+possuem coluna `idempotency_key TEXT NULL` com índice UNIQUE parcial
+`ux_tasks_idempotency_key WHERE idempotency_key IS NOT NULL`; insert_task deduplica
+atomicamente por key (InsertTaskResult.deduplicated), keyless preservado, conflito/
+ambiguidade bloqueia sem fusão silenciosa.
 
 LAC-IDEMP-04 (endereçada, Classe B, compatível): transition_task aceita
 `idempotency_key` opcional; quando ausente e `event_id` explícito, mantém compat
@@ -71,16 +74,18 @@ def test_chaves_diferentes_ambos_persistem() -> None:
 
 
 # ---------------------------------------------------------------- (b) tasks
-def test_tasks_nao_possuem_idempotency_key__lacuna_documentada() -> None:
-    """LAC-IDEMP-02: schema de tasks não tem idempotency_key; reentrega de task
-    não é correlacionável via API de persistência. Teste documenta a lacuna vigente."""
+def test_tasks_possuem_idempotency_key_e_keyless_preservado() -> None:
+    """LAC-IDEMP-02/D4: tasks têm coluna idempotency_key (migração aditiva);
+    keyless preserva comportamento atual (duas inserções sem key => dois registros)."""
     db = create_test_db()
     try:
         cols = {row["name"] for row in db.connection.execute("PRAGMA table_info(tasks)")}
-        assert "idempotency_key" not in cols
+        assert "idempotency_key" in cols
         tid1 = db.insert_task(title="reentrega", status="todo", input_data={"x": 1})
         tid2 = db.insert_task(title="reentrega", status="todo", input_data={"x": 1})
-        assert tid1 != tid2  # sem dedupe: dois registros independentes
+        assert str(tid1) != str(tid2)  # keyless: sem dedupe, dois registros independentes
+        assert tid1.deduplicated is False
+        assert tid2.deduplicated is False
         assert len(db.list_tasks()) == 2
     finally:
         db.close()
