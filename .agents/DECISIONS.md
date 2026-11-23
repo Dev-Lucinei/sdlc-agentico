@@ -1,6 +1,6 @@
 ---
 title: "DECISIONS — log de decisões Classe C (índice vigente — apenas `vigente`; ver arquivo-status para histórico)"
-date: "2026-11-19"
+date: "2026-11-23"
 project: "sdlc-agentico"
 source: "gerente-projeto + Mantenedor Lucinei (bifurcação DEC-031, 2026-11-18)"
 status: "vigente"
@@ -20,7 +20,7 @@ Corpos em `.agents/decisions/DEC-NNN-<slug>.md`; arquivo congelado `.agents/deci
 
 LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold. O quê extrair: filtrar status ≠ superseded; toda promoção exige decisão humana Classe C registrada antes do próximo passo. Demais leituras: sob demanda. (~4k tokens)
 
-## Índice (DEC-001…DEC-037)
+## Índice (DEC-001…DEC-038)
 
 | ID | Data | Título | Classe | Status | superseded_by |
 |---|---|---|---|---|---|
@@ -46,10 +46,11 @@ LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold.
 | DEC-035 | 2026-11-18 | Aceite do piloto manual mínimo + proposta de faixa de KPIs (Classe C) | C | vigente (Classe C) — aceite do piloto; KPIs NÂO aprovados (proposta pendente) | — |
 | DEC-036 | 2026-11-19 | Ratificação: docs/00 como vigente + fail_under=80 (gate cobertura) | C | vigente (Classe C) | — |
 | DEC-037 | 2026-11-19 | Reorganização do SoT de agente para .agents/ (padrão de mercado) | C | vigente (Classe C) | — |
+| DEC-038 | 2026-11-23 | Ratificação explícita do lote MEM v2 (destravamento com guardrails) | C | vigente (Classe C, escopo limitado ao lote MEM v2) | — |
 | arquivo-status | 2026-11-19 | 15 entradas não-vigentes arquivadas | — | ver .agents/decisions/arquivo-status-2026-11-19.md | — |
 
 ## Ponteiros
 
 - Corpos: `.agents/decisions/DEC-NNN-<slug>.md` (append-only; nunca reescrever).
 - Arquivo congelado: `.agents/decisions/arquivo-2026-11-16.md`.
-- Índice do repo: `docs/README.md`; DEC-031: `.agents/decisions/DEC-031-bifurcacao-log-decisoes.md`; DEC-032: `.agents/decisions/DEC-032-kickoff-fase2-evolucao.md`; DEC-033: `.agents/decisions/DEC-033-dedupe-atomico-idempotency-key.md`; DEC-034: `.agents/decisions/DEC-034-piloto-manual-minimo-desbloqueado.md`; DEC-035: `.agents/decisions/DEC-035-aceite-piloto-kpis-proposta.md`; DEC-036: `.agents/decisions/DEC-036-ratificacao-00-vigente-fail-under-80.md`; DEC-037: `.agents/decisions/DEC-037-reorganizacao-sot-agents.md`.
+- Índice do repo: `docs/README.md`; DEC-031: `.agents/decisions/DEC-031-bifurcacao-log-decisoes.md`; DEC-032: `.agents/decisions/DEC-032-kickoff-fase2-evolucao.md`; DEC-033: `.agents/decisions/DEC-033-dedupe-atomico-idempotency-key.md`; DEC-034: `.agents/decisions/DEC-034-piloto-manual-minimo-desbloqueado.md`; DEC-035: `.agents/decisions/DEC-035-aceite-piloto-kpis-proposta.md`; DEC-036: `.agents/decisions/DEC-036-ratificacao-00-vigente-fail-under-80.md`; DEC-037: `.agents/decisions/DEC-037-reorganizacao-sot-agents.md`; DEC-038: `.agents/decisions/DEC-038-lote-mem-v2-destravamento.md`.

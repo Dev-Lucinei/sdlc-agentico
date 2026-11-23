@@ -41,6 +41,8 @@ last_reviewed: "2026-11-18"
 
 **Nota (DEC-037, 2026-11-19, Classe C):** reorganização do SoT de agente para `.agents/` (padrão de mercado; Opção A — `git mv` de `docs/DECISIONS.md`→`.agents/DECISIONS.md`, `docs/decisions/`→`.agents/decisions/`, `docs/schemas/`→`.agents/schemas/`, `docs/examples/`→`.agents/examples/`; stubs redirecionantes não-canônicos em `docs/`; `docs/historico/**` e corpos append-only intocados). **Sem promoção de status** — execução ≠ completed ≠ approved.
 
+**Nota (DEC-038, 2026-11-23, Classe C):** ratificação explícita do lote MEM v2 (destravamento com guardrails R1–R9). Autorizada execução B e, sob guardrails explícitos, D2/D4/LAC-IDEMP-02..05, E4 mínimo e KPIs mínimos; WIP=1, `make audit-g2` verde, `fail_under` lido de `pyproject.toml`, sem alteração de contrato canônico incompatível, sem fusão silenciosa, sem backfill destrutivo. **Não aprova:** E4 aceite de valor, KPIs targets, promoção de status, G3 verde, SoT externo, LangGraph, CI externo. **Sem promoção de status** — execução ≠ completed ≠ approved.
+
 **Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `.agents/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
 
 ## 1) Semáforo consolidado
