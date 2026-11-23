@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from src.persistence import PersistenceDB
+from src.state import validate_transition
 
 EXIT_CLI_SUCCESS = 0
 EXIT_CLI_ARGUMENT_ERROR = 10
@@ -158,6 +159,29 @@ def run_approve_task(
                 {
                     "error": err_msg,
                     "current_status": current_status,
+                },
+                EXIT_CLI_STATE_CONFLICT,
+            )
+
+        # 3. Validação canônica de transição de estado via src.state.validate_transition
+        # Garante que o write path e o audit path compartilhem a mesma guarda formal
+        task_autonomy = "C"
+        input_data = task.get("input_data")
+        if isinstance(input_data, dict) and input_data.get("autonomy_class"):
+            task_autonomy = str(input_data["autonomy_class"])
+
+        allowed, reason = validate_transition(
+            "blocked",
+            target_status,
+            manual_confirmation=True,
+            autonomy_class=task_autonomy,
+        )
+        if not allowed:
+            return (
+                {
+                    "error": f"transição ilegal de 'blocked' para '{target_status}': {reason}",
+                    "current_status": current_status,
+                    "target_status": target_status,
                 },
                 EXIT_CLI_STATE_CONFLICT,
             )

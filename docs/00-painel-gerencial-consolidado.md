@@ -43,6 +43,8 @@ last_reviewed: "2026-11-18"
 
 **Nota (DEC-038, 2026-11-23, Classe C):** ratificação explícita do lote MEM v2 (destravamento com guardrails R1–R9). Autorizada execução B e, sob guardrails explícitos, D2/D4/LAC-IDEMP-02..05, E4 mínimo e KPIs mínimos; WIP=1, `make audit-g2` verde, `fail_under` lido de `pyproject.toml`, sem alteração de contrato canônico incompatível, sem fusão silenciosa, sem backfill destrutivo. **Não aprova:** E4 aceite de valor, KPIs targets, promoção de status, G3 verde, SoT externo, LangGraph, CI externo. **Sem promoção de status** — execução ≠ completed ≠ approved.
 
+**Nota (DEC-039, 2026-11-23, Classe C):** ratificação formal da aprovação operacional Classe C e contrato da CLI (DEC-HUM-01). Autorização humana estritamente operacional para continuidade técnica (`blocked -> completed` ou `blocked -> ready`); **NÃO aprova valor do produto** (`approved` permanece ato exclusivo do PO); contrato do Check 7 formalizado; idempotência context-aware com exit 13 em conflito. **Sem promoção de status** — execução ≠ completed ≠ approved.
+
 **Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `.agents/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
 
 ## 1) Semáforo consolidado

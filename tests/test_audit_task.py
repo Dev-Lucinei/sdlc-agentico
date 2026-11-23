@@ -7,8 +7,11 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+
 from src.persistence import create_persistence_db, create_test_db
-from src.sdlc_cli.audit_task import _render_text, run_audit
+from src.sdlc_cli.audit_task import _render_text, _resolve_db, run_audit
+from src.sdlc_cli.audit_task import main as audit_main
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = json.loads((ROOT / ".agents/examples/envelope-valid.json").read_text())
@@ -221,5 +224,112 @@ def test_incomplete_no_run_done() -> None:
         result, code = run_audit(TASK_ID, db=db)
         assert result["verdict"] == "INCOMPLETE"
         assert code == 0
+    finally:
+        db.close()
+
+
+def test_audit_task_check7_missing_action_or_hiref_fail() -> None:
+    db = create_test_db()
+    try:
+        db.insert_task(task_id=TASK_ID, title="t", status="done")
+        db.insert_event(
+            "run.started",
+            {"task_id": TASK_ID, "correlation_id": CID, "envelope": ENV},
+            idempotency_key="k1",
+        )
+        db.insert_event(
+            "run.done",
+            {"task_id": TASK_ID, "correlation_id": CID, "evidencia": ["x"]},
+            idempotency_key="k2",
+        )
+        # approval.granted emitindo action mas sem human_interaction_ref
+        db.insert_event(
+            "approval.granted",
+            {
+                "task_id": TASK_ID,
+                "correlation_id": CID,
+                "decided_by": "Lucinei",
+                "decided_at": "2026-11-23T00:00:00Z",
+                "evidence": ["ev"],
+                "action": "complete",
+                # human_interaction_ref ausente
+            },
+            idempotency_key="k3",
+        )
+        result, code = run_audit(TASK_ID, db=db)
+        assert result["verdict"] == "FAIL"
+        assert code == 6
+        ch7 = [c for c in result["checks"] if c["n"] == 7][0]
+        assert ch7["status"] == "FAIL"
+        assert any("human_interaction_ref" in v.get("reason", "") for v in result["violations"])
+    finally:
+        db.close()
+
+
+def test_audit_task_main_cli_text_and_json(capsys: pytest.CaptureFixture[str]) -> None:
+    fd, path = tempfile.mkstemp(suffix=".db")
+    import os
+    os.close(fd)
+    db = create_persistence_db(path)
+    try:
+        _seed_valid(db)
+        db.close()
+        # Executa CLI via main com --json e apontando para o arquivo db
+        code_json = audit_main(["audit-task", "--task-id", TASK_ID, "--db", path, "--json"])
+        assert code_json == 0
+        captured = capsys.readouterr()
+        data = json.loads(captured.out)
+        assert data["verdict"] == "PASS"
+
+        # Executa CLI via main em formato texto com --replay
+        code_txt = audit_main(["audit-task", "--task-id", TASK_ID, "--db", path, "--replay"])
+        assert code_txt == 0
+        captured_txt = capsys.readouterr()
+        assert "Verdict: PASS" in captured_txt.out
+        assert "Timeline:" in captured_txt.out
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def test_audit_task_resolve_db_and_unhandled_command() -> None:
+    # 1. unhandled command chama parser.print_help e sai com SystemExit 2 (argparse)
+    with pytest.raises(SystemExit):
+        audit_main(["other-command"])
+
+    # 2. _resolve_db com arquivo inexistente cai em fallback test db
+    db = _resolve_db("/caminho/nao/existente/db.sqlite")
+    assert db is not None
+    db.close()
+
+
+def test_audit_task_env_var_and_coverage_branches(monkeypatch: pytest.MonkeyPatch) -> None:
+    fd, path = tempfile.mkstemp(suffix=".db")
+    import os
+    os.close(fd)
+    db = create_persistence_db(path)
+    try:
+        _seed_valid(db)
+        db.close()
+        monkeypatch.setenv("SDLC_DB_PATH", path)
+        res, code = run_audit(TASK_ID)
+        assert code == 0
+        assert res["verdict"] == "PASS"
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def test_audit_task_check8_duplicate_keyed_fail() -> None:
+    from src.sdlc_cli.audit_task import _check_idempotency
+    db = create_test_db()
+    try:
+        events = [
+            {"idempotency_key": "k1", "event_id": "e1"},
+            {"idempotency_key": "k1", "event_id": "e2"},
+        ]
+        res = _check_idempotency(db, events)
+        assert res["status"] == "FAIL"
+        assert "duplicada(s)" in res["details"]
     finally:
         db.close()

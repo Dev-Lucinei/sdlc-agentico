@@ -379,6 +379,16 @@ def _check_approval(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[
                 evd = mr.get("evidence") or mr.get("evidencia")
         if not _non_empty(evd):
             missing.append("evidence")
+        # DEC-039: validação estrita de human_interaction_ref e action
+        # Se for evento operacional (possui action ou human_interaction_ref),
+        # ambos tornam-se estritamente obrigatórios
+        act = p.get("action")
+        hiref = p.get("human_interaction_ref")
+        if act is not None or hiref is not None:
+            if not _non_empty(hiref):
+                missing.append("human_interaction_ref")
+            if not _non_empty(act) or act not in ("complete", "unblock"):
+                missing.append("action (complete|unblock)")
         if missing:
             failed += 1
             violations.append({"event_id": ev.get("event_id"), "check": 7,
