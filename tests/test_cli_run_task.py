@@ -286,3 +286,46 @@ def test_cli_run_task_command_executor_invalid_json() -> None:
         "--json",
     ])
     assert code == 10
+
+
+def test_cli_run_task_with_spec_file(tmp_path: Path) -> None:
+    spec_path = tmp_path / "task.md"
+    spec_path.write_text(
+        "+++\n"
+        "title = 'Spec Task'\n"
+        "autonomy_class = 'A'\n"
+        "+++\n"
+        "Descrição via spec file\n",
+        encoding="utf-8",
+    )
+    code = run_task_main([
+        "--spec-file", str(spec_path),
+        "--dry-run",
+        "--json",
+    ])
+    assert code == 0
+
+
+def test_cli_run_task_spec_file_override_by_cli(tmp_path: Path) -> None:
+    spec_path = tmp_path / "task.md"
+    spec_path.write_text(
+        "+++\n"
+        "title = 'Spec Task'\n"
+        "autonomy_class = 'C'\n"
+        "+++\n"
+        "Descrição via spec\n",
+        encoding="utf-8",
+    )
+    # CLI fornece --autonomy-class A e sobrescreve 'C' da spec
+    code = run_task_main([
+        "--spec-file", str(spec_path),
+        "--autonomy-class", "A",
+        "--dry-run",
+        "--json",
+    ])
+    assert code == 0
+
+
+def test_cli_run_task_missing_description_and_spec() -> None:
+    code = run_task_main(["--dry-run", "--json"])
+    assert code == 10

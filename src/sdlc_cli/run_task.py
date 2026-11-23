@@ -13,7 +13,12 @@ from src.runner import run_task
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Executa uma task agentica determinística.")
-    parser.add_argument("--description", required=True, help="Descrição/objetivo da task.")
+    parser.add_argument("--description", default=None, help="Descrição/objetivo da task.")
+    parser.add_argument(
+        "--spec-file",
+        default=None,
+        help="Caminho para arquivo de especificação estruturada (Markdown/TOML).",
+    )
     parser.add_argument("--db", default=None, help="Caminho do SQLite para persistência.")
     parser.add_argument(
         "--autonomy-class",
@@ -97,27 +102,71 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return EXIT_CLI_ARGUMENT_ERROR if exc.code != 0 else 0
 
-    executor_name: str | None = None
-    executor_kwargs: dict[str, Any] | None = None
+    from src.task_spec import TaskSpec, load_task_spec_file
 
-    if args.executor == "command":
-        executor_name = "command"
-        if not args.whitelist_json:
+    spec: TaskSpec = {}
+    if args.spec_file:
+        try:
+            spec = load_task_spec_file(args.spec_file)
+        except Exception as exc:
             err = {
                 "status": "blocked",
-                "error": "executor 'command' exige --whitelist-json explícita",
+                "error": f"erro ao ler spec-file: {exc}",
                 "task_id": args.task_id,
             }
             _emit(err, as_json=args.json)
             return EXIT_CLI_ARGUMENT_ERROR
 
-        try:
-            whitelist_raw = json.loads(args.whitelist_json)
-        except Exception as exc:
+    # Precedência: CLI > Spec > Default
+    description = args.description or spec.get("description")
+    if not description or not description.strip():
+        err = {
+            "status": "blocked",
+            "error": "descrição da task é obrigatória (via --description ou no spec file)",
+            "task_id": args.task_id,
+        }
+        _emit(err, as_json=args.json)
+        return EXIT_CLI_ARGUMENT_ERROR
+
+    autonomy_class = (
+        args.autonomy_class
+        if argv is not None and "--autonomy-class" in argv
+        else spec.get("autonomy_class") or args.autonomy_class
+    )
+    task_id = args.task_id or spec.get("task_id")
+    correlation_id = args.correlation_id or spec.get("correlation_id")
+    idempotency_key = args.task_idempotency_key or spec.get("task_idempotency_key")
+    executor_choice = (
+        args.executor
+        if argv is not None and "--executor" in argv
+        else spec.get("executor") or args.executor
+    )
+
+    executor_name: str | None = None
+    executor_kwargs: dict[str, Any] | None = None
+
+    if executor_choice == "command":
+        executor_name = "command"
+        whitelist_raw = None
+        if args.whitelist_json:
+            try:
+                whitelist_raw = json.loads(args.whitelist_json)
+            except Exception as exc:
+                err = {
+                    "status": "blocked",
+                    "error": f"--whitelist-json inválido: {exc}",
+                    "task_id": task_id,
+                }
+                _emit(err, as_json=args.json)
+                return EXIT_CLI_ARGUMENT_ERROR
+        elif "whitelist" in spec:
+            whitelist_raw = spec["whitelist"]
+
+        if not whitelist_raw:
             err = {
                 "status": "blocked",
-                "error": f"--whitelist-json inválido: {exc}",
-                "task_id": args.task_id,
+                "error": "executor 'command' exige whitelist explícita (via CLI ou spec)",
+                "task_id": task_id,
             }
             _emit(err, as_json=args.json)
             return EXIT_CLI_ARGUMENT_ERROR
@@ -125,8 +174,8 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(whitelist_raw, list):
             err = {
                 "status": "blocked",
-                "error": "--whitelist-json deve ser uma lista de comandos (listas de strings)",
-                "task_id": args.task_id,
+                "error": "whitelist deve ser uma lista de comandos (listas de strings)",
+                "task_id": task_id,
             }
             _emit(err, as_json=args.json)
             return EXIT_CLI_ARGUMENT_ERROR
@@ -139,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
                 err = {
                     "status": "blocked",
                     "error": f"--command-json inválido: {exc}",
-                    "task_id": args.task_id,
+                    "task_id": task_id,
                 }
                 _emit(err, as_json=args.json)
                 return EXIT_CLI_ARGUMENT_ERROR
@@ -148,11 +197,13 @@ def main(argv: list[str] | None = None) -> int:
                 err = {
                     "status": "blocked",
                     "error": "--command-json deve ser uma lista de strings",
-                    "task_id": args.task_id,
+                    "task_id": task_id,
                 }
                 _emit(err, as_json=args.json)
                 return EXIT_CLI_ARGUMENT_ERROR
             cmd_list = cmd_raw
+        elif "command" in spec:
+            cmd_list = spec["command"]
 
         executor_kwargs = {
             "whitelist": whitelist_raw,
@@ -169,15 +220,15 @@ def main(argv: list[str] | None = None) -> int:
             db_path = temp_db
 
         result = run_task(
-            description=args.description,
+            description=description,
             db_path=db_path,
-            autonomy_class=args.autonomy_class,
+            autonomy_class=autonomy_class,
             executor=None,
             executor_name=executor_name,
             executor_kwargs=executor_kwargs,
-            task_id=args.task_id,
-            correlation_id=args.correlation_id,
-            task_idempotency_key=args.task_idempotency_key,
+            task_id=task_id,
+            correlation_id=correlation_id,
+            task_idempotency_key=idempotency_key,
         )
 
         if args.dry_run:
