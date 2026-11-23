@@ -19,6 +19,18 @@ def main(argv: list[str] | None = None) -> int:
         from .metrics import main as metrics_main
 
         return metrics_main(args[1:])
+    if args and args[0] == "status":
+        from .status import main as status_main
+
+        return status_main(args[1:])
+    if args and args[0] == "list":
+        from .list_tasks import main as list_main
+
+        return list_main(args[1:])
+    if args and args[0] == "replay":
+        from .replay import main as replay_main
+
+        return replay_main(args[1:])
 
     # Compat: sem subcomando explícito, delega ao audit-task (comportamento legado).
     from .audit_task import main as audit_task_main
