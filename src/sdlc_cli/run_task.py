@@ -45,11 +45,18 @@ def _emit(result: dict[str, Any], *, as_json: bool) -> None:
     print(f"status: {result.get('status')}")
     print(f"task_status: {result.get('task_status')}")
     print(f"correlation_id: {result.get('correlation_id')}")
+    if result.get("run_id") is not None:
+        print(f"run_id: {result.get('run_id')}")
     print(f"db_path: {result.get('db_path')}")
     if "deduplicated_task" in result:
         print(f"deduplicated_task: {result.get('deduplicated_task')}")
     if result.get("task_idempotency_key") is not None:
         print(f"task_idempotency_key: {result.get('task_idempotency_key')}")
+    event_ids_by_type = result.get("event_ids_by_type")
+    if isinstance(event_ids_by_type, dict) and event_ids_by_type:
+        print("event_ids_by_type:")
+        for etype, eids in event_ids_by_type.items():
+            print(f"  - {etype}: {', '.join(str(e) for e in eids)}")
     print("evidence:")
     for ev in result.get("evidence", []) or []:
         print(f"  - {ev}")

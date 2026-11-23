@@ -227,15 +227,20 @@ def run_task(
                 events_emitted.append(
                     {"event_type": "run.blocked", "event_id": conflict_event.event_id}
                 )
+                conflict_ids_by_type = {
+                    ev["event_type"]: [ev["event_id"]] for ev in events_emitted
+                }
                 return {
                     "task_id": task_id,
                     "correlation_id": correlation_id,
+                    "run_id": None,
                     "status": "blocked",
                     "task_status": "blocked",
                     "evidence": [f"task_idempotency_conflict:{task_idempotency_key}"],
                     "artifacts": [],
                     "db_path": db_file,
                     "events_emitted": events_emitted,
+                    "event_ids_by_type": conflict_ids_by_type,
                     "summary": {
                         "schema_name": "sdlc.subagent.summary",
                         "schema_version": "1.0.0",
@@ -285,15 +290,20 @@ def run_task(
                         "deduplicated_task=True",
                         f"original_task_id={original_task_id}",
                     ]
+                    dedupe_ids_by_type = {
+                        ev["event_type"]: [ev["event_id"]] for ev in events_emitted
+                    }
                     return {
                         "task_id": original_task_id,
                         "correlation_id": correlation_id,
+                        "run_id": None,
                         "status": "done",
                         "task_status": task_status,
                         "evidence": evidence,
                         "artifacts": [],
                         "db_path": db_file,
                         "events_emitted": events_emitted,
+                        "event_ids_by_type": dedupe_ids_by_type,
                         "summary": {
                             "schema_name": "sdlc.subagent.summary",
                             "schema_version": "1.0.0",
@@ -437,15 +447,23 @@ def run_task(
         )
         events_emitted.append({"event_type": "run.done", "event_id": done.event_id})
 
+    event_ids_by_type: dict[str, list[str]] = {}
+    for ev in events_emitted:
+        event_ids_by_type.setdefault(ev["event_type"], []).append(ev["event_id"])
+    started_ids = event_ids_by_type.get("run.started") or []
+    run_id: str | None = started_ids[0] if started_ids else None
+
     return {
         "task_id": task_id,
         "correlation_id": correlation_id,
+        "run_id": run_id,
         "status": status,
         "task_status": final_task_status,
         "evidence": list(result.get("evidence") or []),
         "artifacts": list(result.get("artifacts") or []),
         "db_path": db_file,
         "events_emitted": events_emitted,
+        "event_ids_by_type": event_ids_by_type,
         "summary": summary,
         "summary_validation": summary_meta,
         "deduplicated_task": False,

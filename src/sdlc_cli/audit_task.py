@@ -426,6 +426,66 @@ def _check_idempotency(
             "details": f"{len(keyed)} keyed event(s), dedupe consistente{suffix}"}
 
 
+def _build_trace(task_id: str, events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Constrói trilha correlacionável ponta-a-ponta (aditivo, defensivo)."""
+    event_ids_by_type: dict[str, list[str]] = {}
+    correlation_ids: list[str] = []
+    run_id: str | None = None
+    summary_id: str | None = None
+    envelope_id: str | None = None
+
+    for ev in events:
+        et = ev.get("event_type")
+        eid = ev.get("event_id")
+        if isinstance(et, str) and isinstance(eid, str):
+            event_ids_by_type.setdefault(et, []).append(eid)
+        if et == EVENT_RUN_STARTED and isinstance(eid, str) and run_id is None:
+            run_id = eid
+
+        p = _payload(ev)
+        cid = p.get("correlation_id")
+        if not isinstance(cid, str) or not cid:
+            corr = p.get("correlation")
+            if isinstance(corr, dict) and isinstance(corr.get("id"), str):
+                cid = corr["id"]
+        if isinstance(cid, str) and cid:
+            correlation_ids.append(cid)
+
+        if et == EVENT_RUN_EMITTED:
+            summary = p.get("summary") if isinstance(p.get("summary"), dict) else None
+            if isinstance(summary, dict):
+                if summary_id is None and isinstance(summary.get("summary_id"), str):
+                    summary_id = summary["summary_id"]
+                if envelope_id is None and isinstance(summary.get("envelope_id"), str):
+                    envelope_id = summary["envelope_id"]
+                if envelope_id is None:
+                    env = summary.get("envelope")
+                    if isinstance(env, dict) and isinstance(env.get("envelope_id"), str):
+                        envelope_id = env["envelope_id"]
+        if envelope_id is None and et == EVENT_RUN_STARTED:
+            env = p.get("envelope")
+            if isinstance(env, dict) and isinstance(env.get("envelope_id"), str):
+                envelope_id = env["envelope_id"]
+
+    # correlação principal: primeira, mas preserva todas se houver divergência
+    distinct_cids = list(dict.fromkeys(correlation_ids))
+    correlation_id = distinct_cids[0] if distinct_cids else None
+
+    trace: dict[str, Any] = {
+        "task_id": task_id,
+        "correlation_id": correlation_id,
+        "run_id": run_id,
+        "event_ids_by_type": event_ids_by_type,
+    }
+    if len(distinct_cids) > 1:
+        trace["correlation_ids"] = distinct_cids
+    if summary_id is not None:
+        trace["summary_id"] = summary_id
+    if envelope_id is not None:
+        trace["envelope_id"] = envelope_id
+    return trace
+
+
 def audit_task(db: Any, task_id: str) -> dict[str, Any]:
     """Executa os 8 checks. Retorna dict com verdict, checks, violations, chain_summary."""
     db = _resolve_db(db=db)
@@ -433,10 +493,18 @@ def audit_task(db: Any, task_id: str) -> dict[str, Any]:
     if not _task_exists(db, task_id):
         return {
             "task_id": task_id,
+            "correlation_id": None,
+            "run_id": None,
             "verdict": "NO_TASK",
             "checks": [],
             "violations": [],
             "chain_summary": {"events": 0, "chain_ok": db.verify_chain().ok},
+            "trace": {
+                "task_id": task_id,
+                "correlation_id": None,
+                "run_id": None,
+                "event_ids_by_type": {},
+            },
         }
 
     raw_all = db.list_events()
@@ -492,8 +560,11 @@ def audit_task(db: Any, task_id: str) -> dict[str, Any]:
     else:
         verdict = "PASS"
 
+    trace = _build_trace(task_id, events)
     return {
         "task_id": task_id,
+        "correlation_id": trace.get("correlation_id"),
+        "run_id": trace.get("run_id"),
         "verdict": verdict,
         "checks": checks,
         "violations": violations,
@@ -503,6 +574,7 @@ def audit_task(db: Any, task_id: str) -> dict[str, Any]:
             "dedupe_applied": True,
             "chain_ok": chain_result.ok,
         },
+        "trace": trace,
     }
 
 
@@ -557,6 +629,22 @@ def _render_text(result: dict[str, Any], replay: bool = False) -> str:
         lines.append("")
     cs = result.get("chain_summary", {})
     lines.append(f"Chain: {cs.get('events', 0)} events, ok={cs.get('chain_ok')}")
+    tr = result.get("trace")
+    if isinstance(tr, dict):
+        lines.append("")
+        lines.append("Trace:")
+        lines.append(f"  task_id: {tr.get('task_id')}")
+        lines.append(f"  correlation_id: {tr.get('correlation_id')}")
+        lines.append(f"  run_id: {tr.get('run_id')}")
+        if tr.get("summary_id"):
+            lines.append(f"  summary_id: {tr.get('summary_id')}")
+        if tr.get("envelope_id"):
+            lines.append(f"  envelope_id: {tr.get('envelope_id')}")
+        ebt = tr.get("event_ids_by_type")
+        if isinstance(ebt, dict) and ebt:
+            lines.append("  event_ids_by_type:")
+            for etype, eids in ebt.items():
+                lines.append(f"    - {etype}: {', '.join(str(e) for e in eids)}")
     if replay and result.get("timeline"):
         lines.append("")
         lines.append("Timeline:")
