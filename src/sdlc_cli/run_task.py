@@ -34,6 +34,22 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Executa sem persistência permanente (usa DB temporário removido ao final).",
     )
+    parser.add_argument(
+        "--executor",
+        default="local",
+        choices=["local", "command"],
+        help="Tipo de executor ('local' ou 'command').",
+    )
+    parser.add_argument(
+        "--command-json",
+        default=None,
+        help="Comando em JSON (lista de strings, obrigatório para executor 'command').",
+    )
+    parser.add_argument(
+        "--whitelist-json",
+        default=None,
+        help="Whitelist em JSON (lista de listas de strings, obrigatória para executor 'command').",
+    )
     return parser
 
 
@@ -74,8 +90,75 @@ def _emit(result: dict[str, Any], *, as_json: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    EXIT_CLI_ARGUMENT_ERROR = 10
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        return EXIT_CLI_ARGUMENT_ERROR if exc.code != 0 else 0
+
+    executor_name: str | None = None
+    executor_kwargs: dict[str, Any] | None = None
+
+    if args.executor == "command":
+        executor_name = "command"
+        if not args.whitelist_json:
+            err = {
+                "status": "blocked",
+                "error": "executor 'command' exige --whitelist-json explícita",
+                "task_id": args.task_id,
+            }
+            _emit(err, as_json=args.json)
+            return EXIT_CLI_ARGUMENT_ERROR
+
+        try:
+            whitelist_raw = json.loads(args.whitelist_json)
+        except Exception as exc:
+            err = {
+                "status": "blocked",
+                "error": f"--whitelist-json inválido: {exc}",
+                "task_id": args.task_id,
+            }
+            _emit(err, as_json=args.json)
+            return EXIT_CLI_ARGUMENT_ERROR
+
+        if not isinstance(whitelist_raw, list):
+            err = {
+                "status": "blocked",
+                "error": "--whitelist-json deve ser uma lista de comandos (listas de strings)",
+                "task_id": args.task_id,
+            }
+            _emit(err, as_json=args.json)
+            return EXIT_CLI_ARGUMENT_ERROR
+
+        cmd_list: list[str] | None = None
+        if args.command_json:
+            try:
+                cmd_raw = json.loads(args.command_json)
+            except Exception as exc:
+                err = {
+                    "status": "blocked",
+                    "error": f"--command-json inválido: {exc}",
+                    "task_id": args.task_id,
+                }
+                _emit(err, as_json=args.json)
+                return EXIT_CLI_ARGUMENT_ERROR
+
+            if not isinstance(cmd_raw, list) or not all(isinstance(x, str) for x in cmd_raw):
+                err = {
+                    "status": "blocked",
+                    "error": "--command-json deve ser uma lista de strings",
+                    "task_id": args.task_id,
+                }
+                _emit(err, as_json=args.json)
+                return EXIT_CLI_ARGUMENT_ERROR
+            cmd_list = cmd_raw
+
+        executor_kwargs = {
+            "whitelist": whitelist_raw,
+            "command": cmd_list,
+            "dry_run": args.dry_run,
+        }
 
     db_path = args.db
     temp_db: str | None = None
@@ -90,6 +173,8 @@ def main(argv: list[str] | None = None) -> int:
             db_path=db_path,
             autonomy_class=args.autonomy_class,
             executor=None,
+            executor_name=executor_name,
+            executor_kwargs=executor_kwargs,
             task_id=args.task_id,
             correlation_id=args.correlation_id,
             task_idempotency_key=args.task_idempotency_key,

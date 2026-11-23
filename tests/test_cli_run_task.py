@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from src.sdlc_cli.run_task import main as run_task_main
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -235,3 +237,52 @@ def test_cli_main_legacy_dispatch_help(capsys) -> None:
     out = capsys.readouterr().out
     assert code == 0
     assert "audit-task" in out.lower() or "usage" in out.lower()
+
+
+def test_cli_run_task_command_executor_success() -> None:
+    # Executa comando válido na whitelist
+    code = run_task_main([
+        "--description", "Comando python --version",
+        "--executor", "command",
+        "--whitelist-json", '[["python3", "--version"]]',
+        "--command-json", '["python3", "--version"]',
+        "--dry-run",
+        "--json",
+    ])
+    assert code == 0
+
+
+def test_cli_run_task_command_executor_outside_whitelist() -> None:
+    # Comando fora da whitelist -> bloqueado
+    code = run_task_main([
+        "--description", "Comando não autorizado",
+        "--executor", "command",
+        "--whitelist-json", '[["python3", "--version"]]',
+        "--command-json", '["ls", "-la"]',
+        "--dry-run",
+        "--json",
+    ])
+    assert code != 0
+
+
+def test_cli_run_task_command_executor_missing_whitelist() -> None:
+    # Falta de whitelist -> exit code 10
+    code = run_task_main([
+        "--description", "Comando sem whitelist",
+        "--executor", "command",
+        "--dry-run",
+        "--json",
+    ])
+    assert code == 10
+
+
+def test_cli_run_task_command_executor_invalid_json() -> None:
+    # JSON malformado -> exit code 10
+    code = run_task_main([
+        "--description", "Comando com JSON inválido",
+        "--executor", "command",
+        "--whitelist-json", 'invalido',
+        "--dry-run",
+        "--json",
+    ])
+    assert code == 10
