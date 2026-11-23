@@ -13,10 +13,13 @@ COM idempotency_key):
 
 LACUNAS remanescentes (não corrigidas aqui — ver DEC-033 §e):
 - LAC-IDEMP-02: tasks NÃO possuem coluna idempotency_key — fora de escopo.
-- LAC-IDEMP-04: via transition_task a idempotency_key deriva do event_id
-  ('transition:{task_id}:{eid}'); reentrega só é correlacionável se o chamador fixar
-  event_id. Exceções de persistência NÃO são mais engolidas silenciosamente
-  (log WARNING + métrica event_log_persist_failures; best-effort mantido, DEC-033 §c).
+
+LAC-IDEMP-04 (endereçada, Classe B, compatível): transition_task aceita
+`idempotency_key` opcional; quando ausente e `event_id` explícito, mantém compat
+`transition:{task_id}:{event_id}`; quando ausente sem `event_id` explícito, deriva
+chave determinística `transition:{task_id}:{from_status}:{to_status}:{cid}` para
+dedupe de reentrega na mesma correlação. Exceções de persistência permanecem
+best-effort, logadas (WARNING) + métrica event_log_persist_failures (DEC-033 §c).
 
 Subtarefa D (2026-11-20, Classe B): LAC-IDEMP-03 resolvida via
 list_events(keyless_only=True); helper dedupe_events_by_key exportado (LAC-IDEMP-05).
@@ -88,11 +91,11 @@ def test_fluxo_dispatch_persist_dedupe_ponta_a_ponta() -> None:
     """Caminho real existente: transition_task (máquina de estados pura) → persist=True
     → insert_event('state.transition').
 
-    Semântica DEC-033: a idempotency_key deriva do event_id
-    ('transition:{task_id}:{eid}'). Reexecutar com o mesmo event_id ⇒ mesma key ⇒
-    INSERT ... ON CONFLICT DO NOTHING ⇒ no-op deduplicado (sem exceção, sem novo
-    registro, chain íntegra) — dedupe atômico na persistência, não mais colapso
-    silencioso de PK. Chaves distintas (event_id novo) ⇒ novo registro."""
+    Semântica DEC-033 + LAC-IDEMP-04 (compat): quando `event_id` é explicitamente
+    fornecido, a idempotency_key deriva do event_id (`transition:{task_id}:{eid}`).
+    Reexecutar com o mesmo event_id ⇒ mesma key ⇒ INSERT ... ON CONFLICT DO NOTHING
+    ⇒ no-op deduplicado (sem exceção, sem novo registro, chain íntegra) — dedupe
+    atômico na persistência. Chaves distintas (event_id novo) ⇒ novo registro."""
     db = create_test_db()
     try:
         state = new_state(request_id="req-e2e", task_id="task-e2e", autonomy_class="A")
@@ -271,3 +274,83 @@ def test_reentrega_concorrente_chaves_distintas_chain_integra(tmp_path: Path) ->
         assert result.eventos_verificados == 2
     finally:
         check.close()
+
+
+# --- LAC-IDEMP-04 (Subtarefa B, Classe B, compatível) -----------------------
+
+
+def test_transition_task_dedupe_deterministico_sem_event_id_explicito() -> None:
+    """LAC-IDEMP-04: sem event_id/idempotency_key explícitos, a key é determinística
+    por (task_id, from_status, to_status, correlation_id), permitindo dedupe de
+    reentrega at-least-once pelo caminho DEC-033 sem quebrar chain."""
+    db = create_test_db()
+    try:
+        state = new_state(request_id="req-det", task_id="t-det", autonomy_class="A")
+        state["tasks"].append({"task_id": "t-det", "status": "todo"})
+        r1 = transition_task(
+            "t-det", "todo", "in_progress",
+            evidence_ref="e1", state=state, db=db, persist=True,
+            correlation_id="corr-det",
+        )
+        r2 = transition_task(
+            "t-det", "todo", "in_progress",
+            evidence_ref="e1-reentrega", state=state, db=db, persist=True,
+            correlation_id="corr-det",
+        )
+        assert r1 == "in_progress"
+        assert r2 == "in_progress"
+        events = db.list_events(event_type="state.transition")
+        assert len(events) == 1
+        assert events[0]["idempotency_key"] == "transition:t-det:todo:in_progress:corr-det"
+        assert db.verify_chain().ok is True
+    finally:
+        db.close()
+
+
+def test_transition_task_idempotency_key_explicita_vence() -> None:
+    """LAC-IDEMP-04: idempotency_key explícita tem precedência e deduplica reentrega."""
+    db = create_test_db()
+    try:
+        state = new_state(request_id="req-key", task_id="t-key", autonomy_class="A")
+        state["tasks"].append({"task_id": "t-key", "status": "todo"})
+        transition_task(
+            "t-key", "todo", "in_progress",
+            evidence_ref="e1", state=state, db=db, persist=True,
+            correlation_id="corr-key", idempotency_key="custom:transition:1",
+        )
+        transition_task(
+            "t-key", "todo", "in_progress",
+            evidence_ref="e1-reentrega", state=state, db=db, persist=True,
+            correlation_id="corr-key-outro", idempotency_key="custom:transition:1",
+        )
+        events = db.list_events(idempotency_key="custom:transition:1")
+        assert len(events) == 1
+        assert db.verify_chain().ok is True
+    finally:
+        db.close()
+
+
+def test_transition_task_correlacoes_distintas_nao_deduplicam() -> None:
+    """LAC-IDEMP-04: transições lógicas iguais em correlações distintas não colapsam."""
+    db = create_test_db()
+    try:
+        state = new_state(request_id="req-c", task_id="t-c", autonomy_class="A")
+        state["tasks"].append({"task_id": "t-c", "status": "todo"})
+        transition_task(
+            "t-c", "todo", "in_progress", evidence_ref="e1",
+            state=state, db=db, persist=True, correlation_id="corr-1",
+        )
+        transition_task(
+            "t-c", "todo", "in_progress", evidence_ref="e2",
+            state=state, db=db, persist=True, correlation_id="corr-2",
+        )
+        events = db.list_events(event_type="state.transition")
+        assert len(events) == 2
+        keys = {ev["idempotency_key"] for ev in events}
+        assert keys == {
+            "transition:t-c:todo:in_progress:corr-1",
+            "transition:t-c:todo:in_progress:corr-2",
+        }
+        assert db.verify_chain().ok is True
+    finally:
+        db.close()

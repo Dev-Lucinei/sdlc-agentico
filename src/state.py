@@ -117,6 +117,19 @@ def transition_task(*args: Any, **kwargs: Any) -> str:
     Assinatura canônica: transition_task(task_id, from_status, to_status,
     event_id, evidence_ref, ...). Também aceita AgentState como primeiro
     argumento posicional para compatibilidade.
+
+    Idempotência (LAC-IDEMP-04, compatível):
+    - `idempotency_key` opcional: quando fornecida, usada diretamente no Event Log.
+    - Se `event_id` for explicitamente fornecido pelo chamador (posicional/kwarg)
+      e `idempotency_key` não for fornecida, deriva
+      `transition:{task_id}:{event_id}` (compatibilidade com comportamento legado).
+    - Se nem `event_id` nem `idempotency_key` forem fornecidos, deriva chave
+      determinística `transition:{task_id}:{from_status}:{to_status}:{cid}` para
+      permitir dedupe atômico (DEC-033) de reentrega da mesma transição lógica na
+      mesma correlação.
+    - Reentrega com mesma chave é no-op deduplicado pelo caminho DEC-033 (sem
+      quebrar chain). Persistência é best-effort: falha é logada (WARNING) +
+      métrica, nunca engolida silenciosamente.
     """
     state: dict[str, Any] | None = kwargs.pop("state", None)
     task_id: str | None = None
@@ -129,7 +142,9 @@ def transition_task(*args: Any, **kwargs: Any) -> str:
     db = kwargs.pop("db", None)
     persist: bool = bool(kwargs.pop("persist", True))
     correlation_id: str | None = kwargs.pop("correlation_id", None)
+    idempotency_key: str | None = kwargs.pop("idempotency_key", None)
 
+    explicit_event_id = event_id is not None
     positional = list(args)
     if positional and isinstance(positional[0], dict) and "tasks" in positional[0]:
         state = positional.pop(0)
@@ -141,6 +156,7 @@ def transition_task(*args: Any, **kwargs: Any) -> str:
         to_status = positional.pop(0)
     if positional and event_id is None:
         event_id = positional.pop(0)
+        explicit_event_id = True
     if positional and evidence_ref is None:
         evidence_ref = positional.pop(0)
 
@@ -189,6 +205,12 @@ def transition_task(*args: Any, **kwargs: Any) -> str:
 
     # Persiste evento no Event Log, se db fornecido.
     eid = event_id or str(__import__("uuid").uuid4())
+    if idempotency_key is not None:
+        event_key = idempotency_key
+    elif explicit_event_id:
+        event_key = f"transition:{task_id}:{eid}"
+    else:
+        event_key = f"transition:{task_id}:{from_status}:{to_status}:{cid}"
     if persist and db is not None:
         try:
             insert_result = db.insert_event(
@@ -203,14 +225,14 @@ def transition_task(*args: Any, **kwargs: Any) -> str:
                     "correlation_id": cid,
                     "autonomy_class": autonomy_class,
                 },
-                idempotency_key=f"transition:{task_id}:{eid}",
+                idempotency_key=event_key,
                 event_id=eid,
             )
             if getattr(insert_result, "deduplicated", False):
                 metrics.increment("event_log_persist_deduplicated")
                 logger.debug(
                     "evento state.transition deduplicado (DEC-033): idempotency_key=%s",
-                    f"transition:{task_id}:{eid}",
+                    event_key,
                     extra={
                         "event": "state.transition.persist_deduplicated",
                         "task_id": task_id,

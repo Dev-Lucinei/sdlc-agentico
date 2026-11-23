@@ -326,6 +326,19 @@ class PersistenceDB:
         idempotency_key: str | None = None,
         keyless_only: bool = False,
     ) -> list[dict[str, Any]]:
+        """Lista eventos do Event Log (ordenados por rowid ASC).
+
+        Contrato (LAC-IDEMP-03, compatível):
+        - `idempotency_key=None` (default) significa "sem filtro por chave" e
+          NÃO filtra apenas keyless; retorna todos os eventos (sujeito aos
+          demais filtros).
+        - `keyless_only=True` filtra apenas eventos com `idempotency_key IS NULL`.
+        - `keyless_only=True` e `idempotency_key` não-nulo são mutuamente
+          exclusivos (ValueError), pois o resultado seria sempre vazio.
+        - `event_type` e `keyless_only` podem ser combinados (interseção).
+        - Formato de retorno inalterado: `list[dict[str, Any]]` com campo
+          `idempotency_key` em cada evento.
+        """
         if keyless_only and idempotency_key is not None:
             raise ValueError(
                 "keyless_only=True e idempotency_key não-nulo são mutuamente exclusivos"
