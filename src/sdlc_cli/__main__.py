@@ -31,6 +31,10 @@ def main(argv: list[str] | None = None) -> int:
         from .replay import main as replay_main
 
         return replay_main(args[1:])
+    if args and args[0] == "approve-task":
+        from .approve_task import main as approve_main
+
+        return approve_main(args[1:])
 
     # Compat: sem subcomando explícito, delega ao audit-task (comportamento legado).
     from .audit_task import main as audit_task_main
