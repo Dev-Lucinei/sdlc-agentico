@@ -167,3 +167,71 @@ def test_cli_run_task_dry_run(tmp_path: Path, capsys) -> None:
     assert data["status"] == "done"
     assert data["dry_run"] is True
     assert data["db_path"] is None
+
+
+def test_cli_run_task_main_human_output(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.run_task import main
+
+    db_path = tmp_path / "run-human.db"
+    code = main([
+        "--description", "human",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--task-idempotency-key", "k-human",
+    ])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "task_id:" in out
+    assert "status: done" in out
+    assert "deduplicated_task:" in out
+    assert "task_idempotency_key: k-human" in out
+    assert "evidence:" in out
+    assert "metrics:" in out
+    assert "duration_ms:" in out
+
+
+def test_cli_run_task_main_exception_json(capsys) -> None:
+    from src.sdlc_cli.run_task import main
+
+    # --db ausente em diretório inválido via dry-run? Melhor forçar erro: db_path inválido
+    code = main([
+        "--description", "err",
+        "--db", "/proc/does-not-exist/run.db",
+        "--autonomy-class", "A",
+        "--json",
+    ])
+    out = capsys.readouterr().out
+    assert code == 1
+    data = json.loads(out)
+    assert data["status"] == "blocked"
+    assert "error" in data
+
+
+def test_cli_main_dispatch_metrics(tmp_path: Path, capsys) -> None:
+    from src.sdlc_cli.__main__ import main as cli_main
+    from src.sdlc_cli.run_task import main as run_main
+
+    db_path = tmp_path / "m.db"
+    code = run_main([
+        "--description", "m",
+        "--db", str(db_path),
+        "--autonomy-class", "A",
+        "--json",
+    ])
+    capsys.readouterr()
+    assert code == 0
+
+    code2 = cli_main(["metrics", "--db", str(db_path), "--json"])
+    out = capsys.readouterr().out
+    assert code2 == 0
+    data = json.loads(out)
+    assert data["schema_name"] == "sdlc.metrics.local"
+
+
+def test_cli_main_legacy_dispatch_help(capsys) -> None:
+    from src.sdlc_cli.__main__ import main as cli_main
+
+    code = cli_main([])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "audit-task" in out.lower() or "usage" in out.lower()

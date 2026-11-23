@@ -5,7 +5,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from src.persistence import PersistenceDB
 from src.runner import run_task
+from src.sdlc_cli import metrics as metrics_mod
 from src.sdlc_cli.audit_task import run_audit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -172,6 +176,288 @@ def test_metrics_subcommand_aggregates(tmp_path: Path) -> None:
     assert lt["max_ms"] >= lt["min_ms"]
     # sem PII/segredo - campos de nível superior esperados
     assert "notes" in data
+
+
+def test_parse_iso_variants() -> None:
+    assert metrics_mod._parse_iso(None) is None
+    assert metrics_mod._parse_iso("") is None
+    assert metrics_mod._parse_iso("   ") is None
+    assert metrics_mod._parse_iso(123) is None
+    assert metrics_mod._parse_iso("not-a-date") is None
+
+    z = metrics_mod._parse_iso("2026-01-01T10:00:00Z")
+    assert z is not None
+    assert z.utcoffset() is not None
+    assert z.isoformat().startswith("2026-01-01T10:00:00+00:00")
+
+    tz = metrics_mod._parse_iso("2026-01-01T10:00:00+00:00")
+    assert tz is not None
+    assert tz == z
+
+
+def test_duration_ms_variants() -> None:
+    assert metrics_mod._duration_ms(None, "2026-01-01T00:00:01Z") is None
+    assert metrics_mod._duration_ms("2026-01-01T00:00:00Z", None) is None
+    assert metrics_mod._duration_ms("bad", "2026-01-01T00:00:01Z") is None
+    assert metrics_mod._duration_ms("2026-01-01T00:00:02Z", "2026-01-01T00:00:01Z") is None
+    assert metrics_mod._duration_ms("2026-01-01T00:00:00Z", "2026-01-01T00:00:01Z") == 1000
+
+
+def test_open_db_validation(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="obrigatório"):
+        metrics_mod._open_db(None)
+    with pytest.raises(ValueError, match="obrigatório"):
+        metrics_mod._open_db("")
+
+    missing = tmp_path / "missing.db"
+    with pytest.raises(FileNotFoundError, match="DB não encontrado"):
+        metrics_mod._open_db(str(missing))
+
+
+def test_open_db_valid_context_manager(tmp_path: Path) -> None:
+    db_path = tmp_path / "ok.db"
+    with PersistenceDB(path=db_path) as db:
+        db.insert_task(title="t1")
+
+    with metrics_mod._open_db(str(db_path)) as db:
+        rows = db.list_tasks()
+        assert len(rows) == 1
+        assert rows[0]["title"] == "t1"
+
+
+def test_collect_metrics_empty_db(tmp_path: Path) -> None:
+    db_path = tmp_path / "empty.db"
+    with PersistenceDB(path=db_path) as db:
+        result = metrics_mod.collect_metrics(db=db)
+
+    assert result["schema_name"] == "sdlc.metrics.local"
+    assert result["schema_version"] == "1.0.0"
+    assert result["totals"] == {
+        "tasks": 0,
+        "runs_started": 0,
+        "runs_done": 0,
+        "runs_with_outcome": 0,
+        "deduplicated_runs": 0,
+        "reexecution_runs": 0,
+        "reexecuted_tasks": 0,
+    }
+    assert result["outcomes"] == {"done": 0, "blocked": 0, "partial": 0, "failed": 0}
+    assert result["task_status_counts"] == {}
+    assert result["lead_time_ms"] is None
+
+
+def test_collect_metrics_edge_cases(tmp_path: Path) -> None:
+    db_path = tmp_path / "edge.db"
+    with PersistenceDB(path=db_path) as db:
+        db.insert_task(task_id="t1", title="t1", status="done")
+        db.insert_task(task_id="t2", title="t2", status="running")
+        db.insert_task(task_id="t3", title="t3", status="todo")
+        # status não-string: força via SQL para cobrir branch defensiva
+        conn = db.connect()
+        conn.execute("UPDATE tasks SET status = NULL WHERE task_id = ?", ("t3",))
+        conn.commit()
+
+        # event_type não-string ignorado
+        db.insert_event(123, {"task_id": "t1"})  # type: ignore[arg-type]
+
+        # payload não-dict em run.started/run.done deve ser tolerado
+        db.insert_event("run.started", "not-a-dict", timestamp="2026-01-01T00:00:00Z")
+        db.insert_event("run.done", ["not", "dict"], timestamp="2026-01-01T00:00:01Z")
+
+        # started sem cid/tid válido ignorado no pareamento
+        db.insert_event(
+            "run.started",
+            {"task_id": "t1"},
+            timestamp="2026-01-01T00:00:00Z",
+        )
+
+        # started/done pareados, outcome não-string -> runs_with_outcome não incrementa
+        db.insert_event(
+            "run.started",
+            {"task_id": "t1", "correlation_id": "c1"},
+            timestamp="2026-01-01T00:00:00Z",
+        )
+        db.insert_event(
+            "run.done",
+            {"task_id": "t1", "correlation_id": "c1", "status": 123},
+            timestamp="2026-01-01T00:00:01Z",
+        )
+
+        # outcome desconhecido vai para failed
+        db.insert_event(
+            "run.started",
+            {"task_id": "t1", "correlation_id": "c2"},
+            timestamp="2026-01-01T00:01:00Z",
+        )
+        db.insert_event(
+            "run.done",
+            {"task_id": "t1", "correlation_id": "c2", "status": "weird"},
+            timestamp="2026-01-01T00:01:02Z",
+        )
+
+        # duração negativa ignorada (lead_time não deve receber -)
+        db.insert_event(
+            "run.started",
+            {"task_id": "t2", "correlation_id": "c3"},
+            timestamp="2026-01-01T00:02:10Z",
+        )
+        db.insert_event(
+            "run.done",
+            {"task_id": "t2", "correlation_id": "c3", "status": "done"},
+            timestamp="2026-01-01T00:02:00Z",
+        )
+
+        # c4: blocked via result -> conta blocked e duração válida
+        db.insert_event(
+            "run.started",
+            {"task_id": "t2", "correlation_id": "c4"},
+            timestamp="2026-01-01T00:03:00Z",
+        )
+        db.insert_event(
+            "run.done",
+            {"task_id": "t2", "correlation_id": "c4", "result": "blocked"},
+            timestamp="2026-01-01T00:03:01Z",
+        )
+
+        # deduplicated
+        db.insert_event("run.deduplicated", {"task_id": "t1"})
+
+        result = metrics_mod.collect_metrics(db=db)
+
+    assert result["totals"]["tasks"] == 3
+    assert result["totals"]["runs_started"] >= 5
+    assert result["totals"]["runs_done"] >= 5
+    # c1: outcome não-string -> não conta em runs_with_outcome
+    # c2: outcome desconhecido -> failed
+    # c3: done com delta negativo -> duração ignorada, outcome conta
+    # c4: blocked via result -> conta blocked
+    assert result["totals"]["runs_with_outcome"] == 3
+    assert result["outcomes"]["failed"] == 1
+    assert result["outcomes"]["done"] == 1
+    assert result["outcomes"]["blocked"] == 1
+    assert result["totals"]["deduplicated_runs"] == 1
+    assert result["totals"]["reexecuted_tasks"] >= 1
+    assert result["totals"]["reexecution_runs"] >= 3
+    # t3 tem status NULL (não-string) -> ignorado
+    assert result["task_status_counts"] == {"done": 1, "running": 1}
+    assert result["lead_time_ms"] is not None
+    # c1=1000ms (outcome não-string, mas duração válida), c2=2000ms, c3 negativo ignorado, c4=1000ms
+    assert result["lead_time_ms"]["count"] == 3
+    assert result["lead_time_ms"]["min_ms"] == 1000
+    assert result["lead_time_ms"]["max_ms"] == 2000
+    assert result["lead_time_ms"]["avg_ms"] == 1333
+
+
+def test_emit_json(capsys: pytest.CaptureFixture[str]) -> None:
+    metrics_mod._emit({"a": 1}, as_json=True)
+    out = capsys.readouterr().out
+    assert json.loads(out) == {"a": 1}
+
+
+def test_emit_human_with_and_without_lead_time(capsys: pytest.CaptureFixture[str]) -> None:
+    metrics_mod._emit(
+        {
+            "totals": {
+                "tasks": 1,
+                "runs_started": 2,
+                "runs_done": 2,
+                "deduplicated_runs": 0,
+                "reexecution_runs": 1,
+                "reexecuted_tasks": 1,
+            },
+            "outcomes": {"done": 2, "blocked": 0, "partial": 0, "failed": 0},
+            "lead_time_ms": {"count": 2, "avg_ms": 10, "min_ms": 5, "max_ms": 15},
+        },
+        as_json=False,
+    )
+    out = capsys.readouterr().out
+    assert "metrics (local, non-approved):" in out
+    assert "  tasks: 1" in out
+    assert "  outcomes:" in out
+    assert "    - done: 2" in out
+    assert "  lead_time_ms:" in out
+    assert "    - avg_ms: 10" in out
+
+    metrics_mod._emit(
+        {
+            "totals": {},
+            "outcomes": {},
+            "lead_time_ms": None,
+        },
+        as_json=False,
+    )
+    out2 = capsys.readouterr().out
+    assert "  lead_time_ms: null" in out2
+
+
+def test_build_parser() -> None:
+    parser = metrics_mod._build_parser()
+    args = parser.parse_args(["--db", "x.db", "--json"])
+    assert args.db == "x.db"
+    assert args.json is True
+
+
+def test_main_success_json_and_human(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db_path = tmp_path / "run.db"
+    run_task(description="m", db_path=str(db_path), autonomy_class="A")
+
+    code = metrics_mod.main(["--db", str(db_path), "--json"])
+    out = capsys.readouterr().out
+    assert code == 0
+    data = json.loads(out)
+    assert data["schema_name"] == "sdlc.metrics.local"
+
+    code2 = metrics_mod.main(["--db", str(db_path)])
+    out2 = capsys.readouterr().out
+    assert code2 == 0
+    assert "runs_started" in out2
+    assert "lead_time_ms" in out2
+
+
+def test_main_error_json_and_human(capsys: pytest.CaptureFixture[str]) -> None:
+    code = metrics_mod.main(["--db", "/tmp/does-not-exist-metrics.db", "--json"])
+    out = capsys.readouterr().out
+    assert code == 1
+    data = json.loads(out)
+    assert data["status"] == "blocked"
+    assert "DB não encontrado" in data["error"]
+
+    code2 = metrics_mod.main(["--db", "/tmp/does-not-exist-metrics.db"])
+    out2 = capsys.readouterr().out
+    assert code2 == 1
+    # comportamento atual: _emit formata como métricas; erro humano perde detalhes
+    assert "metrics (local, non-approved):" in out2
+    assert "lead_time_ms: null" in out2
+
+
+def test_main_dispatch_metrics_via_cli_main(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from src.sdlc_cli.__main__ import main as cli_main
+
+    db_path = tmp_path / "run.db"
+    run_task(description="dispatch", db_path=str(db_path), autonomy_class="A")
+    code = cli_main(["metrics", "--db", str(db_path), "--json"])
+    out = capsys.readouterr().out
+    assert code == 0
+    data = json.loads(out)
+    assert data["schema_name"] == "sdlc.metrics.local"
+
+
+def test_collect_metrics_started_without_done_is_ignored(tmp_path: Path) -> None:
+    db_path = tmp_path / "nodone.db"
+    with PersistenceDB(path=db_path) as db:
+        db.insert_event(
+            "run.started",
+            {"task_id": "t1", "correlation_id": "c-no-done"},
+            timestamp="2026-01-01T00:00:00Z",
+        )
+        result = metrics_mod.collect_metrics(db=db)
+
+    assert result["totals"]["runs_started"] == 1
+    assert result["totals"]["runs_done"] == 0
+    assert result["totals"]["runs_with_outcome"] == 0
+    assert result["lead_time_ms"] is None
 
 
 def test_metrics_subcommand_text_output(tmp_path: Path) -> None:
