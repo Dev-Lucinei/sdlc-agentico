@@ -3,6 +3,20 @@
 Stdlib only (sqlite3, json, argparse, sys, os, pathlib). Reusa
 src/persistence.py, src/contract_validator.py e src/state.py (sem duplicar lógica).
 Read-only: não escreve em .agents/ nem em src/.
+
+Contrato de leitura de eventos (D2, consumidor defensivo):
+- Entrada: task_id + DB de persistência (PersistenceDB).
+- Leitura: db.list_events() filtrado por task_id, depois deduplicado por
+  idempotency_key via src.persistence.dedupe_events_by_key.
+- Semântica de dedupe: eventos com mesma idempotency_key não-nula colapsam
+  mantendo a PRIMEIRA ocorrência; eventos keyless (idempotency_key is None)
+  passam todos sem colapsar entre si.
+- Ordem: preservada (estável, ordem de entrada).
+- Não-mutação: dedupe_events_by_key não muta a entrada; retorna nova lista.
+- Idempotência: reexecutar a mesma leitura/auditoria sobre o mesmo DB produz
+  o mesmo resultado (verdict/checks/violations/timeline) deterministicamente.
+- Erros: DB ausente/inválida segue contrato de PersistenceDB/create_test_db;
+  task inexistente retorna verdict NO_TASK.
 """
 
 from __future__ import annotations
@@ -13,7 +27,12 @@ from pathlib import Path
 from typing import Any
 
 from src.contract_validator import validate as validate_contract
-from src.persistence import PersistenceDB, create_test_db
+from src.persistence import (
+    PersistenceDB,
+    PersistenceIntegrityError,
+    create_test_db,
+    dedupe_events_by_key,
+)
 from src.state import validate_transition
 
 KNOWN_STATUSES = {
@@ -59,12 +78,21 @@ def _task_id_of(ev: dict[str, Any]) -> str | None:
 
 
 def _events_for_task(db: PersistenceDB, task_id: str) -> list[dict[str, Any]]:
+    """Retorna eventos da task em visão deduplicada defensiva.
+
+    Contrato I/O:
+    - Entrada: db (PersistenceDB) e task_id (str).
+    - Saída: nova lista de eventos da task, deduplicada por idempotency_key
+      via dedupe_events_by_key (primeira ocorrência vence; keyless preservados;
+      ordem preservada; entrada não mutada).
+    - Idempotência: mesma entrada => mesma saída.
+    """
     all_events = db.list_events()
     out: list[dict[str, Any]] = []
     for ev in all_events:
         if _task_id_of(ev) == task_id:
             out.append(ev)
-    return out
+    return dedupe_events_by_key(out)
 
 
 def _task_exists(db: PersistenceDB, task_id: str) -> bool:
@@ -98,7 +126,30 @@ def _resolve_db(db: Any = None, db_path: Any = None) -> PersistenceDB:
     if path is not None:
         p = Path(path)
         if p.is_file():
-            return PersistenceDB(path=p)
+            try:
+                db_obj = PersistenceDB(path=p)
+                db_obj.connect()
+                return db_obj
+            except PersistenceIntegrityError as exc:
+                # Cenário defensivo D2: DB legada/dirty pode conter duplicatas keyed
+                # que impedem criar o índice UNIQUE parcial. O audit-task é read-only
+                # e deduplica na leitura; toleramos apenas essa falha específica.
+                if "ux_events_idempotency_key" not in str(exc):
+                    raise
+                db_obj = PersistenceDB(path=p)
+                orig_ensure = db_obj._ensure_schema
+
+                def _ensure_tolerant(conn):  # type: ignore[no-untyped-def]
+                    try:
+                        orig_ensure(conn)
+                    except PersistenceIntegrityError as inner:
+                        if "ux_events_idempotency_key" not in str(inner):
+                            raise
+                        conn.commit()
+
+                db_obj._ensure_schema = _ensure_tolerant  # type: ignore[method-assign]
+                db_obj.connect()
+                return db_obj
     return create_test_db()
 
 
@@ -339,21 +390,40 @@ def _check_approval(events: list[dict[str, Any]]) -> tuple[dict[str, Any], list[
              "details": f"{len(approvals)}/{len(approvals)} rastreáveis"}, violations)
 
 
-def _check_idempotency(db: PersistenceDB, events: list[dict[str, Any]]) -> dict[str, Any]:
+def _check_idempotency(
+    db: PersistenceDB,
+    events: list[dict[str, Any]],
+    *,
+    raw_events: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Check 8: integridade de idempotência na visão deduplicada do consumidor.
+
+    O consumidor aplica dedupe_events_by_key defensivamente (D2). Este check
+    reporta a visão pós-dedupe e, quando raw_events é fornecido, quantas
+    duplicatas keyed foram colapsadas. Duplicatas keyed na leitura bruta não
+    causam FAIL se o consumidor as deduplicou corretamente; a falha só ocorre
+    se a visão deduplicada ainda contiver duplicatas (invariante quebrada).
+    """
     keyed = [e for e in events if e.get("idempotency_key") is not None]
-    # duplicates across task
     seen: set[str] = set()
     dup = 0
     for ev in keyed:
         k = ev.get("idempotency_key")
-        if k in seen:
+        ks = str(k)
+        if ks in seen:
             dup += 1
-        seen.add(str(k))
+        seen.add(ks)
     if dup:
         return {"n": 8, "name": "Idempotency integrity", "status": "FAIL",
-                "details": f"{dup} idempotency_key duplicada(s)"}
+                "details": f"{dup} idempotency_key duplicada(s) na visão deduplicada"}
+
+    collapsed = 0
+    if raw_events is not None:
+        raw_keyed = [e for e in raw_events if e.get("idempotency_key") is not None]
+        collapsed = max(0, len(raw_keyed) - len(keyed))
+    suffix = f", {collapsed} colapsada(s) por dedupe defensivo" if collapsed else ""
     return {"n": 8, "name": "Idempotency integrity", "status": "PASS",
-            "details": f"{len(keyed)} keyed event(s), dedupe consistente"}
+            "details": f"{len(keyed)} keyed event(s), dedupe consistente{suffix}"}
 
 
 def audit_task(db: Any, task_id: str) -> dict[str, Any]:
@@ -369,7 +439,9 @@ def audit_task(db: Any, task_id: str) -> dict[str, Any]:
             "chain_summary": {"events": 0, "chain_ok": db.verify_chain().ok},
         }
 
-    events = _events_for_task(db, task_id)
+    raw_all = db.list_events()
+    raw_events = [ev for ev in raw_all if _task_id_of(ev) == task_id]
+    events = dedupe_events_by_key(raw_events)
     chain_result = db.verify_chain()
 
     checks: list[dict[str, Any]] = []
@@ -405,7 +477,7 @@ def audit_task(db: Any, task_id: str) -> dict[str, Any]:
     checks.append(c7)
     violations.extend(v7)
     # 8
-    c8 = _check_idempotency(db, events)
+    c8 = _check_idempotency(db, events, raw_events=raw_events)
     checks.append(c8)
     if c8["status"] == "FAIL":
         violations.append({"event_id": None, "check": 8, "reason": c8["details"]})
@@ -425,7 +497,12 @@ def audit_task(db: Any, task_id: str) -> dict[str, Any]:
         "verdict": verdict,
         "checks": checks,
         "violations": violations,
-        "chain_summary": {"events": len(events), "chain_ok": chain_result.ok},
+        "chain_summary": {
+            "events": len(events),
+            "events_raw": len(raw_events),
+            "dedupe_applied": True,
+            "chain_ok": chain_result.ok,
+        },
     }
 
 
