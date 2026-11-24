@@ -20,7 +20,7 @@ Corpos em `.agents/decisions/DEC-NNN-<slug>.md`; arquivo congelado `.agents/deci
 
 LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold. O quê extrair: filtrar status ≠ superseded; toda promoção exige decisão humana Classe C registrada antes do próximo passo. Demais leituras: sob demanda. (~4k tokens)
 
-## Índice (DEC-001…DEC-039)
+## Índice (DEC-001…DEC-040)
 
 | ID | Data | Título | Classe | Status | superseded_by |
 |---|---|---|---|---|---|
@@ -48,10 +48,11 @@ LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold.
 | DEC-037 | 2026-11-19 | Reorganização do SoT de agente para .agents/ (padrão de mercado) | C | vigente (Classe C) | — |
 | DEC-038 | 2026-11-23 | Ratificação explícita do lote MEM v2 (destravamento com guardrails) | C | vigente (Classe C, escopo limitado ao lote MEM v2) | — |
 | DEC-039 | 2026-11-23 | Ratificação da aprovação operacional Classe C e contrato da CLI (DEC-HUM-01) | C | vigente (Classe C) | — |
+| DEC-040 | 2026-11-24 | Servidor MCP Local Read-Only (PROD-01a) | C | vigente (Classe C) | — |
 | arquivo-status | 2026-11-19 | 15 entradas não-vigentes arquivadas | — | ver .agents/decisions/arquivo-status-2026-11-19.md | — |
 
 ## Ponteiros
 
 - Corpos: `.agents/decisions/DEC-NNN-<slug>.md` (append-only; nunca reescrever).
 - Arquivo congelado: `.agents/decisions/arquivo-2026-11-16.md`.
-- Índice do repo: `docs/README.md`; DEC-031: `.agents/decisions/DEC-031-bifurcacao-log-decisoes.md`; DEC-032: `.agents/decisions/DEC-032-kickoff-fase2-evolucao.md`; DEC-033: `.agents/decisions/DEC-033-dedupe-atomico-idempotency-key.md`; DEC-034: `.agents/decisions/DEC-034-piloto-manual-minimo-desbloqueado.md`; DEC-035: `.agents/decisions/DEC-035-aceite-piloto-kpis-proposta.md`; DEC-036: `.agents/decisions/DEC-036-ratificacao-00-vigente-fail-under-80.md`; DEC-037: `.agents/decisions/DEC-037-reorganizacao-sot-agents.md`; DEC-038: `.agents/decisions/DEC-038-lote-mem-v2-destravamento.md`; DEC-039: `.agents/decisions/DEC-039-ratificacao-aprovacao-operacional-classe-c.md`.
+- Índice do repo: `docs/README.md`; DEC-031: `.agents/decisions/DEC-031-bifurcacao-log-decisoes.md`; DEC-032: `.agents/decisions/DEC-032-kickoff-fase2-evolucao.md`; DEC-033: `.agents/decisions/DEC-033-dedupe-atomico-idempotency-key.md`; DEC-034: `.agents/decisions/DEC-034-piloto-manual-minimo-desbloqueado.md`; DEC-035: `.agents/decisions/DEC-035-aceite-piloto-kpis-proposta.md`; DEC-036: `.agents/decisions/DEC-036-ratificacao-00-vigente-fail-under-80.md`; DEC-037: `.agents/decisions/DEC-037-reorganizacao-sot-agents.md`; DEC-038: `.agents/decisions/DEC-038-lote-mem-v2-destravamento.md`; DEC-039: `.agents/decisions/DEC-039-ratificacao-aprovacao-operacional-classe-c.md`; DEC-040: `.agents/decisions/DEC-040-servidor-mcp-read-only.md`.

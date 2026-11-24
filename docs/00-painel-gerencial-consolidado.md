@@ -45,6 +45,8 @@ last_reviewed: "2026-11-18"
 
 **Nota (DEC-039, 2026-11-23, Classe C):** ratificação formal da aprovação operacional Classe C e contrato da CLI (DEC-HUM-01). Autorização humana estritamente operacional para continuidade técnica (`blocked -> completed` ou `blocked -> ready`); **NÃO aprova valor do produto** (`approved` permanece ato exclusivo do PO); contrato do Check 7 formalizado; idempotência context-aware com exit 13 em conflito. **Sem promoção de status** — execução ≠ completed ≠ approved.
 
+**Nota (DEC-040, 2026-11-24, Classe C):** kickoff formal da fase PROD-01a (Servidor MCP Local Read-Only). Autorizada implementação do servidor MCP stdio (JSON-RPC 2.0) expondo 4 ferramentas read-only (`sdlc_get_task_status`, `sdlc_list_tasks`, `sdlc_audit_task`, `sdlc_get_metrics`), separação estrita de streams e handoff HITL alinhado a DEC-039. Escopo mutável (`run_task`) bloqueado até threat model aprovado. **Sem promoção de status** — execução ≠ completed ≠ approved.
+
 **Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `.agents/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
 
 ## 1) Semáforo consolidado
