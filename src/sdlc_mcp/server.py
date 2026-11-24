@@ -41,18 +41,26 @@ if not logger.handlers:
 class MCPServer:
     """Instância do servidor Model Context Protocol sobre transporte stdio."""
 
-    def __init__(self, db_path: str | None = None) -> None:
+    def __init__(
+        self,
+        db_path: str | None = None,
+        stdout_stream: Any = None,
+        stderr_stream: Any = None,
+    ) -> None:
         self.db_path = db_path
         self.protocol_version = "2024-11-05"
         self.server_name = "sdlc-mcp"
         self.server_version = __version__
         self._initialized = False
+        self._stdout = stdout_stream
+        self._stderr = stderr_stream
 
     def emit_response(self, response: dict[str, Any]) -> None:
-        """Serializa e envia mensagem JSON-RPC para stdout."""
+        """Serializa e envia mensagem JSON-RPC exclusivamente para o stream stdout."""
+        target = self._stdout if self._stdout is not None else sys.stdout
         raw = json.dumps(response, ensure_ascii=False)
-        sys.stdout.write(raw + "\n")
-        sys.stdout.flush()
+        target.write(raw + "\n")
+        target.flush()
 
     def handle_initialize(
         self,

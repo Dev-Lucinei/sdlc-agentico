@@ -264,6 +264,41 @@ class TestMCPServer(unittest.TestCase):
             metrics_res = json.loads(data["result"]["content"][0]["text"])
             self.assertEqual(metrics_res["totals"]["tasks"], 1)
 
+    def test_stdout_stderr_purity_separation(self) -> None:
+        """Valida que stdout contem estritamente JSON puro linha a linha."""
+        stdout_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        server = MCPServer(
+            db_path="/tmp/sdlc_test.db",
+            stdout_stream=stdout_buf,
+            stderr_stream=stderr_buf,
+        )
+
+        req1 = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2024-11-05"},
+        })
+        req2 = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/list",
+            "params": {},
+        })
+
+        server.handle_message(req1)
+        server.handle_message(req2)
+
+        raw_stdout = stdout_buf.getvalue().strip()
+        lines = [line for line in raw_stdout.split("\n") if line.strip()]
+        self.assertEqual(len(lines), 2)
+        # Cada linha no stdout deve ser estritamente decodificável como JSON
+        for line in lines:
+            parsed = json.loads(line)
+            self.assertEqual(parsed.get("jsonrpc"), "2.0")
+            self.assertIn("result", parsed)
+
     def test_empty_line_handling(self) -> None:
         stdout_buf = io.StringIO()
         with patch("sys.stdout", stdout_buf):
