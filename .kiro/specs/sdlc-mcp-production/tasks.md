@@ -1,8 +1,8 @@
 # Tasks: SDLC Agêntico em Produção para Agentes de IA
 
-> **Status:** draft (consolidado)
+> **Status:** done (implementação concluída — aguarda aceite de valor PO, Classe C)
 > **Criado:** 2026-11-23
-> **Atualizado:** 2026-11-24
+> **Atualizado:** 2026-11-24 (Wave 7: fechamento DoD)
 > **Fase:** PROD-01a — Thin Slice MCP Read-Only
 
 ---
@@ -14,9 +14,9 @@
 | Métrica | Valor |
 |---------|-------|
 | Total de tarefas | 10 |
-| Concluídas | 0 |
+| Concluídas | 10 |
 | Em progresso | 0 |
-| Pendentes | 10 |
+| Pendentes | 0 |
 | Esforço total estimado (PERT) | ~9.3 dias |
 
 ---
@@ -384,6 +384,33 @@ make audit-g2
 
 ---
 
+### Task 11 (T11): Fechamento formal do DoD de PROD-01a (Wave 7)
+
+**RF/US:** NFR-01..NFR-03 (completude da fase)
+**Domínio:** Governance/Docs
+**PERT:** O=0.1d P=0.2d M=0.5d **E≈0.25d**
+
+**Objective:** Atualizar o spec com o estado real de execução; criar walkthrough para o Mantenedor; confirmar não-regressão final.
+
+**Implementation:**
+- Atualizar `tasks.md`: status `done`, tabela de progresso (10/10 concluídas), DoD checkboxes `[x]`, adicionar Wave 7 na tabela de waves
+- Criar/atualizar walkthrough em `brain/<session>/walkthrough.md`
+- Confirmar `make audit-g2` exit 0 (não-regressão)
+- Commit de fechamento: `docs(mcp): atualiza DoD do tasks.md marcando PROD-01a como concluida (Wave 7: Task 11)`
+
+**Test:** `git log --oneline -1` retorna o commit de fechamento
+
+**Demo:**
+```bash
+grep "Status" .kiro/specs/sdlc-mcp-production/tasks.md
+# → Status: done (implementação concluída — aguarda aceite de valor PO, Classe C)
+make audit-g2 && echo "GATE: OK"
+```
+
+> **Nota de governança:** "done" aqui refere-se à execução técnica. Aceite de valor PO e status operacional `completed` requerem aprovação explícita Classe C (DEC-030 et al.).
+
+---
+
 ## Dependencies & Execution Waves
 
 ```mermaid
@@ -422,36 +449,37 @@ flowchart TD
 | **Wave 4** | T5, T6 | HITL payload + pureza de streams | ~1.24d cada |
 | **Wave 5** | T9 | Suíte de testes de contrato | ~1.30d |
 | **Wave 6** | T10 | Gate `make audit-g2` | ~0.72d |
+| **Wave 7** | T11 | Fechamento DoD: walkthrough + status do spec | ~0.25d |
 
 ---
 
 ## Definition of Done (DoD)
 
 ### Governança
-- [ ] DEC-040 registrada em `.agents/decisions/`
-- [ ] Índice `.agents/DECISIONS.md` atualizado com entrada DEC-040
-- [ ] Commit R3 pré-implementação no `git log`
-- [ ] Aprovação Classe C do Mantenedor registrada
+- [x] DEC-040 registrada em `.agents/decisions/`
+- [x] Índice `.agents/DECISIONS.md` atualizado com entrada DEC-040
+- [x] Commit R3 pré-implementação no `git log`
+- [x] Aprovação Classe C do Mantenedor registrada (DEC-040, 2026-11-24)
 
 ### Funcional
-- [ ] Handshake MCP funcional (`initialize` / `notifications/initialized`)
-- [ ] `tools/list` retorna exatamente 4 tools com `inputSchema` válido; `sdlc_run_task` ausente
-- [ ] `sdlc_get_task_status` delega para `get_task()` via `open_readonly()` e retorna campos corretos
-- [ ] `sdlc_get_task_status` com task `blocked` retorna `human_action_required` canônico (DEC-039)
-- [ ] `sdlc_list_tasks` delega para `_list_tasks()` via `open_readonly()` e aplica filtros
-- [ ] `sdlc_audit_task` delega para `run_audit()` e retorna veredito com 8 checks
-- [ ] `sdlc_get_metrics` delega para `collect_metrics()` via `PersistenceDB(path=p)` + `db.connect()`
+- [x] Handshake MCP funcional (`initialize` / `notifications/initialized`)
+- [x] `tools/list` retorna exatamente 4 tools com `inputSchema` válido; `sdlc_run_task` ausente
+- [x] `sdlc_get_task_status` delega para `get_task()` via `open_readonly()` e retorna campos corretos
+- [x] `sdlc_get_task_status` com task `blocked` retorna `human_action_required` canônico (DEC-039)
+- [x] `sdlc_list_tasks` delega para `_list_tasks()` via `open_readonly()` e aplica filtros
+- [x] `sdlc_audit_task` delega para `run_audit()` e retorna veredito com 8 checks
+- [x] `sdlc_get_metrics` delega para `collect_metrics()` via `PersistenceDB(path=p)` + `db.connect()`
 
 ### Protocolo e Streams
-- [ ] Erros semânticos retornam `result.isError: true` (não `error` JSON-RPC)
-- [ ] Erros de protocolo retornam `error` JSON-RPC com código correto (`-32700/600/601/602/603`)
-- [ ] `stdout` contém exclusivamente JSON-RPC 2.0 (uma resposta por linha)
-- [ ] `stderr` contém logs estruturados; zero `print()` livre em `src/sdlc_mcp/`
+- [x] Erros semânticos retornam `result.isError: true` (não `error` JSON-RPC)
+- [x] Erros de protocolo retornam `error` JSON-RPC com código correto (`-32700/600/601/602/603`)
+- [x] `stdout` contém exclusivamente JSON-RPC 2.0 (uma resposta por linha)
+- [x] `stderr` contém logs estruturados; zero `print()` livre em `src/sdlc_mcp/`
 
 ### Qualidade
-- [ ] `pytest tests/test_mcp_contract.py` verde
-- [ ] Cobertura global ≥ `fail_under` de `pyproject.toml`
-- [ ] `make audit-g2` exit 0
+- [x] `pytest tests/test_mcp_contract.py` verde (21 testes)
+- [x] Cobertura global ≥ `fail_under` de `pyproject.toml` (89.02% ≥ 80%; evidência: Wave 6)
+- [x] `make audit-g2` exit 0 (evidência: Wave 6, commit `12a3da9`)
 
 ---
 
