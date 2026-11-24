@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from src.sdlc_mcp.protocol import (
+    INVALID_PARAMS,
     METHOD_NOT_FOUND,
     PARSE_ERROR,
     format_tool_content,
@@ -65,6 +66,22 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(data["id"], "init-1")
         self.assertEqual(data["result"]["protocolVersion"], "2024-11-05")
         self.assertEqual(data["result"]["serverInfo"]["name"], "sdlc-mcp")
+
+    def test_initialize_missing_protocol_version(self) -> None:
+        stdout_buf = io.StringIO()
+        req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": "init-err",
+            "method": "initialize",
+            "params": {"clientInfo": {"name": "test-agent"}},
+        })
+        with patch("sys.stdout", stdout_buf):
+            self.server.handle_message(req)
+        output = stdout_buf.getvalue().strip()
+        data = json.loads(output)
+        self.assertEqual(data["id"], "init-err")
+        self.assertIn("error", data)
+        self.assertEqual(data["error"]["code"], INVALID_PARAMS)
 
     def test_initialized_notification(self) -> None:
         stdout_buf = io.StringIO()

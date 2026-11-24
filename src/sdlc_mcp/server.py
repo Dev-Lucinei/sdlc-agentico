@@ -16,6 +16,7 @@ from typing import Any
 from src.sdlc_mcp import __version__
 from src.sdlc_mcp.protocol import (
     INTERNAL_ERROR,
+    INVALID_PARAMS,
     INVALID_REQUEST,
     METHOD_NOT_FOUND,
     PARSE_ERROR,
@@ -56,10 +57,20 @@ class MCPServer:
         request_id: str | int | None,
         params: dict[str, Any],
     ) -> dict[str, Any]:
-        """Processa handshake de inicialização."""
+        """Processa handshake de inicialização validando parâmetros e versão."""
         c_ver = params.get("protocolVersion")
         c_info = params.get("clientInfo")
+
+        if not c_ver or not isinstance(c_ver, str):
+            logger.warning(f"Initialize com protocolVersion ausente ou invalido: {c_ver}")
+            return format_error_response(
+                request_id,
+                INVALID_PARAMS,
+                "Campo 'protocolVersion' e obrigatorio no initialize",
+            )
+
         logger.info(f"Handshake initialize recebido (cliente={c_info}, versao={c_ver})")
+        self._initialized = False
 
         result = {
             "protocolVersion": self.protocol_version,
