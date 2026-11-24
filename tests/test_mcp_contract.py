@@ -299,6 +299,75 @@ class TestMCPServer(unittest.TestCase):
             self.assertEqual(parsed.get("jsonrpc"), "2.0")
             self.assertIn("result", parsed)
 
+    def test_audit_task_tool_call(self) -> None:
+        """Testa invocação da tool sdlc_audit_task via tools/call."""
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = str(Path(tmpdir) / "test.db")
+            db = create_persistence_db(db_path)
+            db.insert_task(task_id="t-audit", title="Task para auditoria", status="ready")
+
+            stdout_buf = io.StringIO()
+            req = json.dumps({
+                "jsonrpc": "2.0",
+                "id": "call-audit",
+                "method": "tools/call",
+                "params": {
+                    "name": "sdlc_audit_task",
+                    "arguments": {"task_id": "t-audit", "db": db_path},
+                },
+            })
+            with patch("sys.stdout", stdout_buf):
+                self.server.handle_message(req)
+            data = json.loads(stdout_buf.getvalue().strip())
+            self.assertEqual(data["id"], "call-audit")
+            content_text = data["result"]["content"][0]["text"]
+            audit_res = json.loads(content_text)
+            self.assertIn("verdict", audit_res)
+            self.assertIn("checks", audit_res)
+
+    def test_subprocess_real_mcp_session(self) -> None:
+        """Testa sessão MCP real em processo separado via subprocess (stdio)."""
+        import subprocess
+        import sys
+
+        p = subprocess.Popen(
+            [sys.executable, "-m", "src.sdlc_mcp"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+        init_req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": "sub-1",
+            "method": "initialize",
+            "params": {"protocolVersion": "2024-11-05"},
+        })
+        list_req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": "sub-2",
+            "method": "tools/list",
+            "params": {},
+        })
+
+        input_data = f"{init_req}\n{list_req}\n"
+        stdout_data, stderr_data = p.communicate(input=input_data, timeout=5)
+
+        self.assertEqual(p.returncode, 0)
+        lines = [line for line in stdout_data.strip().split("\n") if line.strip()]
+        self.assertEqual(len(lines), 2)
+
+        resp1 = json.loads(lines[0])
+        self.assertEqual(resp1["id"], "sub-1")
+        self.assertEqual(resp1["result"]["protocolVersion"], "2024-11-05")
+
+        resp2 = json.loads(lines[1])
+        self.assertEqual(resp2["id"], "sub-2")
+        self.assertEqual(len(resp2["result"]["tools"]), 4)
+
     def test_empty_line_handling(self) -> None:
         stdout_buf = io.StringIO()
         with patch("sys.stdout", stdout_buf):
