@@ -1,0 +1,156 @@
+"""Servidor MCP sobre stdio.
+
+Separação estrita:
+- sys.stdout: exclusivamente JSON-RPC 2.0 (mensagens do protocolo)
+- sys.stderr: logs estruturados e mensagens de diagnóstico
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from typing import Any
+
+from src.sdlc_mcp import __version__
+from src.sdlc_mcp.protocol import (
+    INTERNAL_ERROR,
+    INVALID_REQUEST,
+    METHOD_NOT_FOUND,
+    PARSE_ERROR,
+    format_error_response,
+    format_success_response,
+    parse_jsonrpc_message,
+)
+
+# Logger configurado estritamente para stderr
+logger = logging.getLogger("sdlc_mcp")
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setFormatter(
+        logging.Formatter('{"time":"%(asctime)s","level":"%(levelname)s","msg":"%(message)s"}')
+    )
+    logger.addHandler(stderr_handler)
+
+
+class MCPServer:
+    """Instância do servidor Model Context Protocol sobre transporte stdio."""
+
+    def __init__(self, db_path: str | None = None) -> None:
+        self.db_path = db_path
+        self.protocol_version = "2024-11-05"
+        self.server_name = "sdlc-mcp"
+        self.server_version = __version__
+        self._initialized = False
+
+    def emit_response(self, response: dict[str, Any]) -> None:
+        """Serializa e envia mensagem JSON-RPC para stdout."""
+        raw = json.dumps(response, ensure_ascii=False)
+        sys.stdout.write(raw + "\n")
+        sys.stdout.flush()
+
+    def handle_initialize(
+        self,
+        request_id: str | int | None,
+        params: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Processa handshake de inicialização."""
+        c_ver = params.get("protocolVersion")
+        c_info = params.get("clientInfo")
+        logger.info(f"Handshake initialize recebido (cliente={c_info}, versao={c_ver})")
+
+        result = {
+            "protocolVersion": self.protocol_version,
+            "capabilities": {
+                "tools": {},
+            },
+            "serverInfo": {
+                "name": self.server_name,
+                "version": self.server_version,
+            },
+        }
+        return format_success_response(request_id, result)
+
+    def handle_message(self, line: str) -> None:
+        """Processa uma linha de entrada de stdin."""
+        stripped = line.strip()
+        if not stripped:
+            return
+
+        try:
+            msg = parse_jsonrpc_message(stripped)
+        except ValueError as exc:
+            logger.warning(f"Erro ao parsear mensagem JSON-RPC: {exc}")
+            err_code = PARSE_ERROR if "Parse error" in str(exc) else INVALID_REQUEST
+            self.emit_response(format_error_response(None, err_code, str(exc)))
+            return
+
+        req_id = msg.get("id")
+        method = msg.get("method")
+        params = msg.get("params") or {}
+
+        if not isinstance(method, str):
+            err = format_error_response(req_id, INVALID_REQUEST, "Method deve ser string")
+            self.emit_response(err)
+            return
+
+        logger.debug(f"Processando metodo={method} id={req_id}")
+
+        try:
+            if method == "initialize":
+                res = self.handle_initialize(req_id, params)
+                self.emit_response(res)
+            elif method in ("notifications/initialized", "initialized"):
+                self._initialized = True
+                logger.info("Cliente confirmou inicializacao (notifications/initialized)")
+            elif method == "tools/list":
+                # Será expandido na Task 4 com a lista de ferramentas
+                res = format_success_response(req_id, {"tools": []})
+                self.emit_response(res)
+            elif method == "tools/call":
+                # Será expandido nas Tasks 5 a 8
+                err = format_error_response(
+                    req_id, METHOD_NOT_FOUND, "tools/call ainda nao configurado neste skeleton"
+                )
+                self.emit_response(err)
+            else:
+                err = format_error_response(
+                    req_id, METHOD_NOT_FOUND, f"Metodo nao suportado: {method}"
+                )
+                self.emit_response(err)
+        except Exception as exc:
+            logger.exception(f"Erro interno no processamento do metodo {method}: {exc}")
+            err = format_error_response(req_id, INTERNAL_ERROR, f"Erro interno: {exc}")
+            self.emit_response(err)
+
+    def run(self) -> int:
+        """Loop principal síncrono sobre stdin."""
+        logger.info(f"Iniciando {self.server_name} v{self.server_version} (db={self.db_path})")
+        try:
+            for line in sys.stdin:
+                self.handle_message(line)
+        except KeyboardInterrupt:
+            logger.info("Encerrando servidor MCP por sinal de interrupcao")
+        except Exception as exc:
+            logger.exception(f"Falha fatal no loop do servidor MCP: {exc}")
+            return 1
+        return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point da CLI para o servidor MCP."""
+    parser = argparse.ArgumentParser(
+        prog="sdlc_mcp",
+        description="Servidor Model Context Protocol (MCP) local para o SDLC Agentico",
+    )
+    parser.add_argument(
+        "--db",
+        dest="db",
+        default=None,
+        help="Caminho do banco SQLite do SDLC (opcional)",
+    )
+    args = parser.parse_args(argv)
+    server = MCPServer(db_path=args.db)
+    return server.run()
