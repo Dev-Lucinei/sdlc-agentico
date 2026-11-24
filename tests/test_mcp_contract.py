@@ -105,6 +105,38 @@ class TestMCPServer(unittest.TestCase):
         data = json.loads(stdout_buf.getvalue().strip())
         self.assertEqual(data["error"]["code"], METHOD_NOT_FOUND)
 
+    def test_tools_list_endpoint(self) -> None:
+        stdout_buf = io.StringIO()
+        req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": "tools-1",
+            "method": "tools/list",
+            "params": {},
+        })
+        with patch("sys.stdout", stdout_buf):
+            self.server.handle_message(req)
+        output = stdout_buf.getvalue().strip()
+        data = json.loads(output)
+        self.assertEqual(data["id"], "tools-1")
+        tools = data["result"]["tools"]
+        self.assertEqual(len(tools), 4)
+
+        names = {t["name"] for t in tools}
+        expected_names = {
+            "sdlc_get_task_status",
+            "sdlc_list_tasks",
+            "sdlc_audit_task",
+            "sdlc_get_metrics",
+        }
+        self.assertEqual(names, expected_names)
+
+        # Valida que todos os schemas possuem 'type': 'object'
+        for tool in tools:
+            self.assertIn("description", tool)
+            schema = tool["inputSchema"]
+            self.assertEqual(schema["type"], "object")
+            self.assertIn("properties", schema)
+
     def test_empty_line_handling(self) -> None:
         stdout_buf = io.StringIO()
         with patch("sys.stdout", stdout_buf):

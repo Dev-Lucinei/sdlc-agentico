@@ -24,6 +24,7 @@ from src.sdlc_mcp.protocol import (
     format_success_response,
     parse_jsonrpc_message,
 )
+from src.sdlc_mcp.tools import get_tools_list
 
 # Logger configurado estritamente para stderr
 logger = logging.getLogger("sdlc_mcp")
@@ -117,8 +118,7 @@ class MCPServer:
                 self._initialized = True
                 logger.info("Cliente confirmou inicializacao (notifications/initialized)")
             elif method == "tools/list":
-                # Será expandido na Task 4 com a lista de ferramentas
-                res = format_success_response(req_id, {"tools": []})
+                res = format_success_response(req_id, {"tools": get_tools_list()})
                 self.emit_response(res)
             elif method == "tools/call":
                 # Será expandido nas Tasks 5 a 8
