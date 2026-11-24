@@ -9,7 +9,12 @@ Fase PROD-01a (DEC-040): 4 ferramentas estritamente read-only:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
+
+from src.sdlc_mcp.tools.audit import handle_audit_task
+from src.sdlc_mcp.tools.list_tasks import handle_list_tasks
+from src.sdlc_mcp.tools.metrics import handle_get_metrics
+from src.sdlc_mcp.tools.status import handle_get_task_status
 
 READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
     {
@@ -96,7 +101,31 @@ READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
     },
 ]
 
+# Tabela de despacho de handlers para tools/call
+TOOL_HANDLERS: dict[str, Callable[[dict[str, Any], str | None], tuple[str, bool]]] = {
+    "sdlc_get_task_status": handle_get_task_status,
+    "sdlc_list_tasks": handle_list_tasks,
+    "sdlc_audit_task": handle_audit_task,
+    "sdlc_get_metrics": handle_get_metrics,
+}
+
 
 def get_tools_list() -> list[dict[str, Any]]:
     """Retorna a lista completa de ferramentas MCP read-only."""
     return READONLY_TOOLS_SCHEMAS
+
+
+def execute_tool(
+    name: str,
+    arguments: dict[str, Any],
+    default_db: str | None = None,
+) -> tuple[str, bool]:
+    """Despacha a execução da ferramenta para seu handler dedicado.
+
+    Raises:
+        KeyError: se a ferramenta for desconhecida.
+    """
+    handler = TOOL_HANDLERS.get(name)
+    if handler is None:
+        raise KeyError(f"Ferramenta desconhecida: {name}")
+    return handler(arguments, default_db)

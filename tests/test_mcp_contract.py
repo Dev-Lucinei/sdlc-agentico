@@ -7,6 +7,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+from src.persistence import create_persistence_db
 from src.sdlc_mcp.protocol import (
     INVALID_PARAMS,
     METHOD_NOT_FOUND,
@@ -136,6 +137,132 @@ class TestMCPServer(unittest.TestCase):
             schema = tool["inputSchema"]
             self.assertEqual(schema["type"], "object")
             self.assertIn("properties", schema)
+
+    def test_tools_call_unknown_tool(self) -> None:
+        stdout_buf = io.StringIO()
+        req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": "call-unknown",
+            "method": "tools/call",
+            "params": {"name": "ferramenta_inexistente"},
+        })
+        with patch("sys.stdout", stdout_buf):
+            self.server.handle_message(req)
+        data = json.loads(stdout_buf.getvalue().strip())
+        self.assertEqual(data["error"]["code"], METHOD_NOT_FOUND)
+
+    def test_tools_call_missing_name(self) -> None:
+        stdout_buf = io.StringIO()
+        req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": "call-noname",
+            "method": "tools/call",
+            "params": {},
+        })
+        with patch("sys.stdout", stdout_buf):
+            self.server.handle_message(req)
+        data = json.loads(stdout_buf.getvalue().strip())
+        self.assertEqual(data["error"]["code"], INVALID_PARAMS)
+
+    def test_tools_call_get_task_status_existing_and_hitl(self) -> None:
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = str(Path(tmpdir) / "test.db")
+            db = create_persistence_db(db_path)
+            db.insert_task(
+                task_id="task-blocked-c",
+                title="Tarefa Classe C para teste HITL",
+                status="blocked",
+            )
+
+            # Consulta status via tool call
+            stdout_buf = io.StringIO()
+            req = json.dumps({
+                "jsonrpc": "2.0",
+                "id": "call-status",
+                "method": "tools/call",
+                "params": {
+                    "name": "sdlc_get_task_status",
+                    "arguments": {"task_id": "task-blocked-c", "db": db_path},
+                },
+            })
+            with patch("sys.stdout", stdout_buf):
+                self.server.handle_message(req)
+
+            data = json.loads(stdout_buf.getvalue().strip())
+            content_text = data["result"]["content"][0]["text"]
+            task_info = json.loads(content_text)
+            self.assertEqual(task_info["status"], "blocked")
+            self.assertIn("human_action_required", task_info)
+            self.assertIn("approve-task", task_info["human_action_required"]["approval_command"])
+
+    def test_tools_call_get_task_status_not_found(self) -> None:
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = str(Path(tmpdir) / "test.db")
+            _ = create_persistence_db(db_path)
+
+            stdout_buf = io.StringIO()
+            req = json.dumps({
+                "jsonrpc": "2.0",
+                "id": "call-notfound",
+                "method": "tools/call",
+                "params": {
+                    "name": "sdlc_get_task_status",
+                    "arguments": {"task_id": "task-inexistente", "db": db_path},
+                },
+            })
+            with patch("sys.stdout", stdout_buf):
+                self.server.handle_message(req)
+
+            data = json.loads(stdout_buf.getvalue().strip())
+            self.assertTrue(data["result"].get("isError"))
+            content_text = data["result"]["content"][0]["text"]
+            self.assertIn("Tarefa nao encontrada", content_text)
+
+    def test_tools_call_list_tasks_and_metrics(self) -> None:
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = str(Path(tmpdir) / "test.db")
+            db = create_persistence_db(db_path)
+            db.insert_task(task_id="t1", title="t1", status="ready")
+
+            # 1. List tasks
+            stdout_buf = io.StringIO()
+            req = json.dumps({
+                "jsonrpc": "2.0",
+                "id": "call-list",
+                "method": "tools/call",
+                "params": {
+                    "name": "sdlc_list_tasks",
+                    "arguments": {"db": db_path, "limit": 10},
+                },
+            })
+            with patch("sys.stdout", stdout_buf):
+                self.server.handle_message(req)
+            data = json.loads(stdout_buf.getvalue().strip())
+            list_res = json.loads(data["result"]["content"][0]["text"])
+            self.assertEqual(list_res["count"], 1)
+
+            # 2. Metrics
+            stdout_buf = io.StringIO()
+            req = json.dumps({
+                "jsonrpc": "2.0",
+                "id": "call-metrics",
+                "method": "tools/call",
+                "params": {
+                    "name": "sdlc_get_metrics",
+                    "arguments": {"db": db_path},
+                },
+            })
+            with patch("sys.stdout", stdout_buf):
+                self.server.handle_message(req)
+            data = json.loads(stdout_buf.getvalue().strip())
+            metrics_res = json.loads(data["result"]["content"][0]["text"])
+            self.assertEqual(metrics_res["totals"]["tasks"], 1)
 
     def test_empty_line_handling(self) -> None:
         stdout_buf = io.StringIO()

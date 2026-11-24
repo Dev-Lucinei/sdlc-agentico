@@ -22,9 +22,10 @@ from src.sdlc_mcp.protocol import (
     PARSE_ERROR,
     format_error_response,
     format_success_response,
+    format_tool_content,
     parse_jsonrpc_message,
 )
-from src.sdlc_mcp.tools import get_tools_list
+from src.sdlc_mcp.tools import execute_tool, get_tools_list
 
 # Logger configurado estritamente para stderr
 logger = logging.getLogger("sdlc_mcp")
@@ -121,11 +122,26 @@ class MCPServer:
                 res = format_success_response(req_id, {"tools": get_tools_list()})
                 self.emit_response(res)
             elif method == "tools/call":
-                # Será expandido nas Tasks 5 a 8
-                err = format_error_response(
-                    req_id, METHOD_NOT_FOUND, "tools/call ainda nao configurado neste skeleton"
-                )
-                self.emit_response(err)
+                tool_name = params.get("name")
+                tool_args = params.get("arguments") or {}
+                if not tool_name or not isinstance(tool_name, str):
+                    err = format_error_response(
+                        req_id, INVALID_PARAMS, "Campo 'name' e obrigatorio em tools/call"
+                    )
+                    self.emit_response(err)
+                    return
+
+                try:
+                    payload_str, is_error = execute_tool(
+                        tool_name, tool_args, default_db=self.db_path
+                    )
+                    tool_result = format_tool_content(payload_str, is_error=is_error)
+                    self.emit_response(format_success_response(req_id, tool_result))
+                except KeyError:
+                    err = format_error_response(
+                        req_id, METHOD_NOT_FOUND, f"Ferramenta desconhecida: {tool_name}"
+                    )
+                    self.emit_response(err)
             else:
                 err = format_error_response(
                     req_id, METHOD_NOT_FOUND, f"Metodo nao suportado: {method}"
