@@ -53,6 +53,8 @@ last_reviewed: "2026-11-18"
 
 **Nota (DEC-043, 2026-11-24, Classe C):** Threat Model STRIDE aprovado e kickoff autorizado de PROD-04 (`sdlc_run_task` restrita a `executor="local"`, `db_path` `.db` sem `..`, `approve-task` CLI-only, HITL DEC-039 obrigatório em Classe C) + paridade read-only `sdlc_replay_task`. **Sem promoção de status** — execução ≠ completed ≠ approved.
 
+**Nota (DEC-044, 2026-11-25, Classe C):** Aceite de valor PO **PROD-01a, PROD-02, PROD-03, PROD-04, PROD-05** aprovado explicitamente pelo Mantenedor/PO (Lucinei) em sessão Antigravity 2026-11-24/25 (`/plan aprovado...inicie a implementação`). Gate final: `make audit-g2` exit 0 — 379 testes, 88,61% cobertura, mypy 39 arquivos ok. 7 tools MCP ativas. E4, KPIs, G3, CR-009-C e CR-010-C **explicitamente fora do escopo** (mantidos como lacuna). Gerador `tools/generate_painel_status.py` implementado (Classe B, condicional; LAC-D3-GERADOR fechada funcionalmente; tornar gate obrigatório = Classe C futura). **Aceite de valor PO: PROD-01a..05 `accepted` (DEC-044, Classe C, decided_by: Lucinei).**
+
 **Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `.agents/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
 
 ## 1) Semáforo consolidado
