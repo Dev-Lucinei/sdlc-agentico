@@ -51,6 +51,8 @@ last_reviewed: "2026-11-18"
 
 **Nota (DEC-042, 2026-11-24, Classe C):** kickoff autorizado da fase PROD-03 (Ingestão em Lote: schema `sdlc.ingest.plan.v1`, `src/ingest.py`, CLI `ingest-plan` e tool MCP `sdlc_ingest_plan`, limite 500 tasks, `conflict` explícito sem fusão silenciosa). PROD-04 permanece bloqueada sem threat model. **Sem promoção de status** — execução ≠ completed ≠ approved.
 
+**Nota (DEC-043, 2026-11-24, Classe C):** Threat Model STRIDE aprovado e kickoff autorizado de PROD-04 (`sdlc_run_task` restrita a `executor="local"`, `db_path` `.db` sem `..`, `approve-task` CLI-only, HITL DEC-039 obrigatório em Classe C) + paridade read-only `sdlc_replay_task`. **Sem promoção de status** — execução ≠ completed ≠ approved.
+
 **Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `.agents/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
 
 ## 1) Semáforo consolidado
