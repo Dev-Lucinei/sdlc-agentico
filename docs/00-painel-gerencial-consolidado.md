@@ -47,6 +47,8 @@ last_reviewed: "2026-11-18"
 
 **Nota (DEC-040, 2026-11-24, Classe C):** kickoff formal da fase PROD-01a (Servidor MCP Local Read-Only). Autorizada implementação do servidor MCP stdio (JSON-RPC 2.0) expondo 4 ferramentas read-only (`sdlc_get_task_status`, `sdlc_list_tasks`, `sdlc_audit_task`, `sdlc_get_metrics`), separação estrita de streams e handoff HITL alinhado a DEC-039. Escopo mutável (`run_task`) bloqueado até threat model aprovado. **Sem promoção de status** — execução ≠ completed ≠ approved.
 
+**Nota (DEC-041, 2026-11-24, Classe C):** kickoff autorizado das fases PROD-02 (Skill Agêntica `sdlc-operator`) e PROD-05 (Hardening: config de clientes MCP e seção MCP em `docs/50`), após conclusão técnica de PROD-01a (`5f7146d`). PROD-03 aguarda resolução de lacunas/DEC; PROD-04 permanece bloqueada sem threat model. **Sem promoção de status** — execução ≠ completed ≠ approved.
+
 **Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `.agents/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
 
 ## 1) Semáforo consolidado
