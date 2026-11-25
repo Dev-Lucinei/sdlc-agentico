@@ -120,7 +120,7 @@ class TestMCPServer(unittest.TestCase):
         data = json.loads(output)
         self.assertEqual(data["id"], "tools-1")
         tools = data["result"]["tools"]
-        self.assertEqual(len(tools), 4)
+        self.assertEqual(len(tools), 5)
 
         names = {t["name"] for t in tools}
         expected_names = {
@@ -128,8 +128,10 @@ class TestMCPServer(unittest.TestCase):
             "sdlc_list_tasks",
             "sdlc_audit_task",
             "sdlc_get_metrics",
+            "sdlc_ingest_plan",
         }
         self.assertEqual(names, expected_names)
+        self.assertNotIn("sdlc_run_task", names)
 
         # Valida que todos os schemas possuem 'type': 'object'
         for tool in tools:
@@ -366,7 +368,7 @@ class TestMCPServer(unittest.TestCase):
 
         resp2 = json.loads(lines[1])
         self.assertEqual(resp2["id"], "sub-2")
-        self.assertEqual(len(resp2["result"]["tools"]), 4)
+        self.assertEqual(len(resp2["result"]["tools"]), 5)
 
     def test_empty_line_handling(self) -> None:
         stdout_buf = io.StringIO()

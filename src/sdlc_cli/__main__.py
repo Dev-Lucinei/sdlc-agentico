@@ -35,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
         from .approve_task import main as approve_main
 
         return approve_main(args[1:])
+    if args and args[0] == "ingest-plan":
+        from .ingest_plan import main as ingest_main
+
+        return ingest_main(args[1:])
 
     # Compat: sem subcomando explícito, delega ao audit-task (comportamento legado).
     from .audit_task import main as audit_task_main

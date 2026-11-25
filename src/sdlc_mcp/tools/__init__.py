@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from src.sdlc_mcp.tools.audit import handle_audit_task
+from src.sdlc_mcp.tools.ingest import handle_ingest_plan
 from src.sdlc_mcp.tools.list_tasks import handle_list_tasks
 from src.sdlc_mcp.tools.metrics import handle_get_metrics
 from src.sdlc_mcp.tools.status import handle_get_task_status
@@ -99,6 +100,39 @@ READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "sdlc_ingest_plan",
+        "description": (
+            "Ingere um plano de tarefas atomicamente no SDLC (insert-only, DEC-042). "
+            "Aceita array de tasks inline com deduplicação DEC-033."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tasks": {
+                    "type": "array",
+                    "description": "Lista de tarefas a ingerir (1..500).",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "title": {"type": "string"},
+                            "autonomy_class": {"type": "string", "enum": ["A", "B", "C"]},
+                            "task_idempotency_key": {"type": "string"},
+                            "description": {"type": "string"},
+                            "domain": {"type": "string"},
+                            "task_id": {"type": "string"},
+                        },
+                        "required": ["title"],
+                    },
+                },
+                "db": {
+                    "type": "string",
+                    "description": "Caminho do banco SQLite do SDLC (opcional).",
+                },
+            },
+            "required": ["tasks"],
+        },
+    },
 ]
 
 # Tabela de despacho de handlers para tools/call
@@ -107,6 +141,7 @@ TOOL_HANDLERS: dict[str, Callable[[dict[str, Any], str | None], tuple[str, bool]
     "sdlc_list_tasks": handle_list_tasks,
     "sdlc_audit_task": handle_audit_task,
     "sdlc_get_metrics": handle_get_metrics,
+    "sdlc_ingest_plan": handle_ingest_plan,
 }
 
 
