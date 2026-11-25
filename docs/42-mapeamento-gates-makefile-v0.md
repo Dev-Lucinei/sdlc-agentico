@@ -5,7 +5,7 @@ project: "sdlc-agentico"
 source: "tech-lead (subagente; classe B; t2 da demanda de design dos itens de execução agêntica)"
 status: "condicional"
 ---
-> **HISTÓRICO/SUPERSEDED** — documento de design/kickoff condicional, não executável como está; a implementação vigente é a Fase 1 em `src/` (65 testes, 75,00% cobertura; E1–E3 approved por DEC-030). Registrado como histórico; dúvidas → `.agents/DECISIONS.md` e `git log`.
+> **HISTÓRICO/SUPERSEDED** — documento de design/kickoff condicional, não executável como está; a implementação vigente é `src/` (Fase 1 + PROD-01a..05 — 400 testes, 88,61% cobertura; E1–E3 e PROD-01a..05 approved por DEC-030 e DEC-044). Registrado como histórico; dúvidas → `.agents/DECISIONS.md` e `git log`.
 
 > **Change Control:** inclusão condicional na baseline v0 autorizada por CR-002 / DEC-003 (`.agents/DECISIONS.md`) — o conteúdo permanece `condicional`; isto NÃO aprova o conteúdo nem inicia implementação.
 

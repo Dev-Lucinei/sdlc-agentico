@@ -6,6 +6,13 @@ source: "tech-lead (sessão ses_e292deea6ffeFHtGus1wUTHx1E, status done/condicio
 status: "done/condicional"
 ---
 
+> **⚠️ DOCUMENTO HISTÓRICO — métricas e estados aqui registrados estão desatualizados.**
+> Métricas vigentes: **400 testes, 88,61% cobertura** (`make audit-g2` exit 0, pós-DEC-044, commit `b03a185`).
+> Implementação vigente: `src/` (Fase 1 + PROD-01a..05 — CLI, MCP, ingestão em lote).
+> Fonte única de telemetria volátil: `docs/00-painel-gerencial-consolidado.md` §0 (DEC-029).
+> Fonte de verdade operacional: `AGENTS.md` §Verificação.
+> Este artefato preserva o registro da proposta técnica original (baseline v0, 2026-11-13); não usar para métricas ou status vigentes.
+
 **Classe de autonomia:** B — proposta técnica reversível (artefato documental), sem efeito irreversível, sem aceite de valor (`approved`) e sem alteração de arquitetura aprovada em produção. `[LACUNA]` aprovação humana explícita para promover decisões a Classe C.
 
 ## Status

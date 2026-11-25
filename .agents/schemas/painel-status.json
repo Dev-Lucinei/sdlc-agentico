@@ -2,26 +2,27 @@
   "derived": true,
   "derivation_note": "derivado de .agents/DECISIONS.md (índice vigente) e .agents/decisions/ (corpos append-only) — regenerar a cada DEC; não editar manualmente como fonte",
   "aggregation_status": {
-    "phase": "F-ÚNICO-2 (Evolução) em andamento — kickoff formal DEC-032 (2026-11-18, Classe C); [PREMISSA-P10] confirmada; fatia técnica verde (185 testes, cobertura 88,67%; make audit exit 0); DEC-033 dedupe atômico IMPLEMENTADO em 3f6a1ce (2026-11-18) — sem promoção de status",
+    "phase": "F-ÚNICO-2 (Evolução) — PROD-01a..05 concluídos e aceite de valor PO aprovado (DEC-044, 2026-11-25, Classe C); make audit-g2 exit 0 — 400 testes, 88,61% cobertura, mypy 39 arquivos ok; 7 tools MCP ativas; gerador painel-status.py implementado (LAC-D3-GERADOR fechada, DEC-044); sem promoção de status — execução ≠ completed ≠ approved",
     "baseline": "publicada (DEC-024)",
     "fase1": "done",
     "e1_e3": "approved (DEC-030, Classe C)",
-    "e4": "nao-aprovado"
+    "prod_01a_05": "approved (DEC-044, Classe C, 2026-11-25)",
+    "e4": "nao-aprovado",
+    "kpis": "nao-aprovados (lacuna mantida)",
+    "g3": "nao-declarado (draft proposto, nao promovido)"
   },
   "sdlc_baseline": "v1_audited_compact",
-  "repository_state": "fase1_concluida_fase2_em_andamento",
+  "repository_state": "prod_01a_05_accepted_fase2_em_andamento",
   "decisions_log": "DEC-001 (2026-11-16, Classe C): Criação deste log canônico de decisões (CR-012) — vigente; DEC-002 (2026-11-16, Classe C): docs/40 RACI validado como vigente (CR-001) — vigente; DEC-003 (2026-11-16, Classe C): Inclusão condicional canônicos 41–45 + normativos por sha256 — vigente; DEC-004 (2026-11-16, Classe C): LICENSE: nenhuma por ora — vigente; DEC-005 (2026-11-16, Classe C): docs/evidence/ REJEITADA (CR-004) — vigente; DEC-006 (2026-11-16, Classe C): Kickoff D-V0-01/02 — 6 decisões Classe C — vigente; DEC-018 (2026-11-17, Classe C): D-V0-01 resolvido (Opção B): stack mínima Python 3.12 — vigente; DEC-019 (2026-11-17, Classe C): D-V0-03 — Aceite do PO aprovado e materializado — vigente; DEC-020 (2026-11-17, Classe C): D-V0-04 — Baseline técnica e ADRs accepted — vigente; DEC-021 (2026-11-17, Classe C): D-V0-05 — Contrato canônico v1.0.0 adotado — vigente; DEC-022 (2026-11-17, Classe C): D-V0-06 — Política unificada de gates/thresholds — vigente; DEC-023 (2026-11-17, Classe C): Política de segredos: os.environ, nunca hardcode — vigente; DEC-024 (2026-11-17, Classe C): Baseline v0 consolidada; F-ÚNICO-2 iniciada — vigente; DEC-029 (2026-11-18, Classe C): Reestruturação SoT + Escalonamento Progressivo de Governança — vigente (Classe C); DEC-030 (2026-11-18, Classe C): Aceite de valor E1–E3: APROVADO (Classe C) — vigente (Classe C) — E1–E3; E4 fora de escopo; DEC-031 (2026-11-18, Classe C): Bifurcação do log de decisões (índice + corpos) — vigente (Classe C); DEC-032 (2026-11-18, Classe C): Kickoff formal da Fase 2 (F-ÚNICO-2, Evolução) — vigente; DEC-033 (2026-11-18, Classe C): Dedupe atômico por idempotency_key (LAC-IDEMP-01, Classe C) — vigente; DEC-034 (2026-11-18, Classe C): Piloto manual mínimo desbloqueado (Classe C) — vigente (Classe C) — somente o piloto mínimo; E4/G3/CR-009-C/CR-010-C mantidos; DEC-035 (2026-11-18, Classe C): Aceite do piloto manual mínimo + proposta de faixa de KPIs (Classe C) — vigente (Classe C) — aceite do piloto; KPIs NÂO aprovados (proposta pendente); DEC-036 (2026-11-19, Classe C): Ratificação: docs/00 como vigente + fail_under=80 (gate cobertura) — vigente (Classe C); DEC-037 (2026-11-19, Classe C): Reorganização do SoT de agente para .agents/ (padrão de mercado) — vigente (Classe C); DEC-038 (2026-11-23, Classe C): Ratificação explícita do lote MEM v2 (destravamento com guardrails) — vigente (Classe C, escopo limitado ao lote MEM v2); DEC-039 (2026-11-23, Classe C): Ratificação da aprovação operacional Classe C e contrato da CLI (DEC-HUM-01) — vigente (Classe C); DEC-040 (2026-11-24, Classe C): Servidor MCP Local Read-Only (PROD-01a) — vigente (Classe C); DEC-041 (2026-11-24, Classe C): Skill Agêntica e Hardening MCP (PROD-02 e PROD-05) — vigente (Classe C); DEC-042 (2026-11-24, Classe C): Ingestão em Lote de Tarefas (PROD-03) — vigente (Classe C); DEC-043 (2026-11-24, Classe C): Threat Model e Kickoff PROD-04 (sdlc_run_task e sdlc_replay_task) — vigente (Classe C); DEC-044 (2026-11-25, Classe C): Aceite de valor PO: PROD-01a, PROD-02, PROD-03, PROD-04, PROD-05 — vigente (Classe C)",
   "lacunas_consolidadas": [
-    "gerador_automatizado_painel_status_ausente (não existe script de regeneração do JSON derivado; campos voláteis editados manualmente em 2026-11-20; risco de divergência com a fonte — registrar [LACUNA] até criação de gerador)",
     "capacidade_tracking (DEC-027/DEC-032: ~4-8h/sem CONFIRMADA; tracking = docs/; ferramenta externa para escala pendente — CR-010-C)",
     "kpis_nao_instrumentaveis (KPIs seguem não aprovados; proposta mínima (tempo de revisão, retrabalho, taxa de aceite, lead time) enviada ao Mantenedor 2026-11-18 — decisão Classe C na próxima sessão; nada implementado)",
     "e4_nao_aprovado (fora do escopo de DEC-030; requer pacote próprio + decisão Classe C do PO)",
-    "lac_idemp_01 (RESOLVIDA — DEC-033 decidiu (Classe C) e commit 3f6a1ce (2026-11-18) implementou (100 testes, 79,02%): dedupe atômico via índice UNIQUE parcial WHERE idempotency_key IS NOT NULL + INSERT ... ON CONFLICT DO NOTHING; retorno event_id + deduplicated: bool; semântica append-only keyless preservada; ADR-003 adendado, corpo accepted intacto)",
-    "lac_idemp_02_05 (REMANESCENTES — schema de tasks sem idempotency_key (LAC-IDEMP-02, pendente de nova decisão Classe C); list_events(NULL) sem filtro (LAC-IDEMP-03); idempotency_key derivada de event_id + exceção engolida em transition_task (LAC-IDEMP-04); sem helper de dedupe no consumidor (LAC-IDEMP-05); ver DEC-033 §e)",
-    "criterio_completed_draft (DRAFT ADR docs/adr/core/DRAFT-criterio-completed-e-dod-g2-g3.md proposto em F2.7-téc; promoção para canônico = decisão Classe C)",
-    "g3_nao_declarado (gate G3 não verde; sem declaração)",
-    "docs_reduzidas_pos_Fases_A-C (DEC-031: índice vigente + corpos sob demanda)",
-    "gerador_painel_status_ausente (não existe script de regeneração do .agents/schemas/painel-status.json a partir de .agents/DECISIONS.md + .agents/decisions/; edição manual registrada como lacuna — PROIBIDO editar à mão como fonte; regeneração obrigatória a cada DEC)"
+    "lac_idemp_01_RESOLVIDA (DEC-033 Classe C + commit 3f6a1ce: dedupe atômico via índice UNIQUE parcial WHERE idempotency_key IS NOT NULL + INSERT ... ON CONFLICT DO NOTHING; retorno event_id + deduplicated: bool; ADR-003 adendado)",
+    "lac_idemp_02_05 (REMANESCENTES — schema de tasks sem idempotency_key (LAC-IDEMP-02); list_events(NULL) sem filtro (LAC-IDEMP-03); idempotency_key derivada de event_id + exceção engolida em transition_task (LAC-IDEMP-04); sem helper de dedupe no consumidor (LAC-IDEMP-05); ver DEC-033 §e — pendentes de nova decisão Classe C)",
+    "criterio_completed_draft (DRAFT ADR docs/adr/core/DRAFT-criterio-completed-e-dod-g2-g3.md proposto em F2.7-téc; promoção para ADR numerado accepted = decisão Classe C)",
+    "g3_nao_declarado (gate G3 não verde; sem declaração; promoção de semáforo = Classe C)",
+    "docs_reduzidas_pos_Fases_A-C (DEC-031: índice vigente + corpos sob demanda)"
   ],
   "decisoes_pendentes": [
     "adocao_ferramenta_tracking_escala (CR-010-C — Classe C pendente)",
