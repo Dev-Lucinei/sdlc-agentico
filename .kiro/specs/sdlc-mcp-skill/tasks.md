@@ -1,8 +1,8 @@
 # Tasks: Skill Agêntica SDLC Operator (PROD-02)
 
-> **Status:** draft
+> **Status:** done (implementação concluída — aguarda aceite de valor PO, Classe C)
 > **Criado:** 2026-11-24
-> **Atualizado:** 2026-11-24
+> **Atualizado:** 2026-11-24 (PROD-02 concluída)
 > **Fase:** PROD-02 — Skill Agêntica
 
 ---
@@ -14,9 +14,9 @@
 | Métrica | Valor |
 |---------|-------|
 | Total de tarefas | 5 |
-| Concluídas | 0 |
+| Concluídas | 5 |
 | Em progresso | 0 |
-| Pendentes | 5 |
+| Pendentes | 0 |
 | Esforço total estimado (PERT) | ~1.0d |
 
 ---
@@ -169,24 +169,24 @@ flowchart TD
 ## Definition of Done (DoD)
 
 ### Governança
-- [ ] DEC-041 registrada em `.agents/decisions/`
-- [ ] Índice `.agents/DECISIONS.md` atualizado com entrada DEC-041
-- [ ] Commit R3 pré-implementação no `git log`
+- [x] DEC-041 registrada em `.agents/decisions/`
+- [x] Índice `.agents/DECISIONS.md` atualizado com entrada DEC-041
+- [x] Commit R3 pré-implementação no `git log` (`bd4b3c4`)
 
 ### Funcional
-- [ ] `.agents/skills/sdlc-operator/SKILL.md` existe com front matter YAML
-- [ ] Skill documenta invocação e handshake MCP
-- [ ] Skill lista as 4 tools com parâmetros e exemplos
-- [ ] Skill contém seção PROIBIDO/OBRIGATÓRIO alinhada a DEC-001 e DEC-039
-- [ ] Skill descreve protocolo de handoff HITL (3 passos)
-- [ ] Pelo menos 3 exemplos completos de chamada/resposta
+- [x] `.agents/skills/sdlc-operator/SKILL.md` existe com front matter YAML
+- [x] Skill documenta invocação e handshake MCP
+- [x] Skill lista as 4 tools com parâmetros e exemplos
+- [x] Skill contém seção PROIBIDO/OBRIGATÓRIO alinhada a DEC-001 e DEC-039
+- [x] Skill descreve protocolo de handoff HITL (3 passos)
+- [x] Pelo menos 3 exemplos completos de chamada/resposta (4 exemplos)
 
 ### Consistência
-- [ ] Nenhuma tool documentada que não exista em `src/sdlc_mcp/tools/__init__.py`
-- [ ] Handshake documentado coincide com implementação real
+- [x] Nenhuma tool documentada que não exista em `src/sdlc_mcp/tools/__init__.py`
+- [x] Handshake documentado coincide com implementação real
 
 ### Qualidade
-- [ ] `make audit-g2` exit 0 (não-regressão)
+- [x] `make audit-g2` exit 0 (não-regressão; 362 passed, 89.02%)
 
 ---
 
