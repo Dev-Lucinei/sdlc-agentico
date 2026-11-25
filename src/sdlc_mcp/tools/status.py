@@ -9,6 +9,25 @@ from src.sdlc_cli._readonly import ReadOnlyDBError, open_readonly
 from src.sdlc_cli.status import get_task
 
 
+def build_hitl_payload(task_id: str, db_path: str) -> dict[str, Any]:
+    """Constrói o bloco canônico human_action_required (DEC-039)."""
+    return {
+        "approval_command": (
+            f"python3 -m src.sdlc_cli approve-task --db {db_path} "
+            f"--task-id {task_id} --decided-by <OPERADOR> "
+            "--human-interaction-ref <REF> --evidence-ref <SHA256> "
+            "--action <complete|unblock>"
+        ),
+        "note": "Operational approval != PO value acceptance (DEC-039)",
+        "required_fields": {
+            "decided_by": "Nome/ID do operador humano que aprova",
+            "human_interaction_ref": "Referencia da interacao humana (ex: sessao-revisao)",
+            "evidence_ref": "Hash SHA-256 ou URI de evidencia verificavel",
+            "action": "complete (blocked -> completed) ou unblock (blocked -> ready)",
+        },
+    }
+
+
 def handle_get_task_status(
     arguments: dict[str, Any],
     default_db: str | None = None,
@@ -51,21 +70,7 @@ def handle_get_task_status(
 
         status = task.get("status")
         if status == "blocked":
-            task["human_action_required"] = {
-                "approval_command": (
-                    f"python3 -m src.sdlc_cli approve-task --db {db_path} "
-                    f"--task-id {task_id} --decided-by <OPERADOR> "
-                    f"--human-interaction-ref <REF> --evidence-ref <SHA256> "
-                    "--action <complete|unblock>"
-                ),
-                "note": "Operational approval != PO value acceptance (DEC-039)",
-                "required_fields": {
-                    "decided_by": "Nome/ID do operador humano que aprova",
-                    "human_interaction_ref": "Referencia da interacao humana (ex: sessao-revisao)",
-                    "evidence_ref": "Hash SHA-256 ou URI de evidencia verificavel",
-                    "action": "complete (blocked -> completed) ou unblock (blocked -> ready)",
-                },
-            }
+            task["human_action_required"] = build_hitl_payload(task_id, db_path)
 
         return json.dumps(task, ensure_ascii=False), False
     finally:

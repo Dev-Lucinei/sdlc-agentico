@@ -52,16 +52,17 @@ python3 -m src.sdlc_mcp [--db /caminho/para/sdlc.db]
 
 ---
 
-## Ferramentas Disponíveis (Read-Only)
+## Ferramentas Disponíveis (7 Tools MCP)
 
-Todas as 4 ferramentas desta fase são estritamente **read-only**:
-
-| Ferramenta | Parâmetros obrigatórios | Parâmetros opcionais | Delegação CLI/core |
-|---|---|---|---|
-| `sdlc_get_task_status` | `task_id` (`string`) | `db` (`string`) | `status.get_task` via `open_readonly` |
-| `sdlc_list_tasks` | — | `status` (`ready\|running\|completed\|blocked`), `limit` (`integer`, default `50`), `db` (`string`) | `list_tasks._list_tasks` via `open_readonly` |
-| `sdlc_audit_task` | `task_id` (`string`) | `db` (`string`) | `audit_task.run_audit` |
-| `sdlc_get_metrics` | — | `db` (`string`) | `metrics.collect_metrics` via `PersistenceDB` |
+| Ferramenta | Modo | Parâmetros obrigatórios | Parâmetros opcionais | Delegação CLI/core |
+|---|---|---|---|---|
+| `sdlc_get_task_status` | Read-only | `task_id` (`string`) | `db` (`string`) | `status.get_task` via `open_readonly` |
+| `sdlc_list_tasks` | Read-only | — | `status`, `limit` (default `50`), `db` | `list_tasks._list_tasks` via `open_readonly` |
+| `sdlc_audit_task` | Read-only | `task_id` (`string`) | `db` (`string`) | `audit_task.run_audit` |
+| `sdlc_replay_task` | Read-only | `task_id` (`string`) | `db` (`string`) | `list_events_for_task` via `open_readonly` |
+| `sdlc_get_metrics` | Read-only | — | `db` (`string`) | `metrics.collect_metrics` via `PersistenceDB` |
+| `sdlc_ingest_plan` | Write (insert-only) | `tasks` (`array` 1..500) | `db` (`string`) | `ingest.ingest_plan` (DEC-033/042) |
+| `sdlc_run_task` | Write (`executor=local`) | `description` (`string`) | `autonomy_class`, `db`, `task_id`, `correlation_id`, `task_idempotency_key` | `runner.run_task` (DEC-043) |
 
 ### Semântica de erros
 
@@ -81,7 +82,8 @@ Todas as 4 ferramentas desta fase são estritamente **read-only**:
 
 - **PROIBIDO** executar `approve-task` de forma autônoma (mesmo quando parecer óbvio ou para tarefas A/B/C). Aprovação operacional Classe C é ato exclusivamente humano.
 - **PROIBIDO** inferir `"approved"` (aceite de valor do PO) a partir de `"done"` ou `"completed"`. Execução $\neq$ operacional $\neq$ aceite de valor (DEC-001, DEC-039).
-- **PROIBIDO** chamar `sdlc_run_task` (ferramenta fora do escopo PROD-01a; não existe em `tools/list`).
+- **PROIBIDO** chamar `approve-task` de forma autônoma (permanece CLI-only para operador humano; não existe no MCP).
+- **PROIBIDO** tentar usar `executor="command"` em `sdlc_run_task` via MCP (bloqueado pelo Threat Model DEC-043).
 - **PROIBIDO** retentar em loop uma tarefa com `status == "blocked"` sem intervenção humana.
 
 ### OBRIGATÓRIO

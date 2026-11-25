@@ -15,6 +15,8 @@ from src.sdlc_mcp.tools.audit import handle_audit_task
 from src.sdlc_mcp.tools.ingest import handle_ingest_plan
 from src.sdlc_mcp.tools.list_tasks import handle_list_tasks
 from src.sdlc_mcp.tools.metrics import handle_get_metrics
+from src.sdlc_mcp.tools.replay import handle_replay_task
+from src.sdlc_mcp.tools.run_task import handle_run_task
 from src.sdlc_mcp.tools.status import handle_get_task_status
 
 READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
@@ -133,6 +135,62 @@ READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
             "required": ["tasks"],
         },
     },
+    {
+        "name": "sdlc_run_task",
+        "description": (
+            "Executa uma tarefa deterministica local no SDLC (DEC-043). "
+            "Restrito a executor='local'; tarefas Classe C retornam blocked com "
+            "human_action_required (DEC-039)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "description": "Descricao/objetivo da tarefa.",
+                },
+                "autonomy_class": {
+                    "type": "string",
+                    "enum": ["A", "B", "C"],
+                    "default": "A",
+                    "description": "Classe de autonomia (A/B/C).",
+                },
+                "db": {
+                    "type": "string",
+                    "description": "Caminho do banco SQLite (.db, sem '..').",
+                },
+                "task_id": {"type": "string"},
+                "correlation_id": {"type": "string"},
+                "task_idempotency_key": {"type": "string"},
+                "executor": {
+                    "type": "string",
+                    "enum": ["local"],
+                    "default": "local",
+                },
+            },
+            "required": ["description"],
+        },
+    },
+    {
+        "name": "sdlc_replay_task",
+        "description": (
+            "Retorna a timeline cronologica de eventos de uma tarefa (read-only, sem reexecucao)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_id": {
+                    "type": "string",
+                    "description": "ID ou UUID da tarefa.",
+                },
+                "db": {
+                    "type": "string",
+                    "description": "Caminho do banco SQLite do SDLC (opcional).",
+                },
+            },
+            "required": ["task_id"],
+        },
+    },
 ]
 
 # Tabela de despacho de handlers para tools/call
@@ -142,6 +200,8 @@ TOOL_HANDLERS: dict[str, Callable[[dict[str, Any], str | None], tuple[str, bool]
     "sdlc_audit_task": handle_audit_task,
     "sdlc_get_metrics": handle_get_metrics,
     "sdlc_ingest_plan": handle_ingest_plan,
+    "sdlc_run_task": handle_run_task,
+    "sdlc_replay_task": handle_replay_task,
 }
 
 

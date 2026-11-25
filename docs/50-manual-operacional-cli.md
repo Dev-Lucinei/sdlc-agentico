@@ -101,7 +101,7 @@ python3 -m sdlc_cli run-task \
 
 ## 3. Servidor MCP Local (`sdlc-mcp`)
 
-> **Fase:** PROD-01a (DEC-040) / PROD-02 & PROD-05 (DEC-041) — 4 ferramentas read-only via JSON-RPC 2.0 / `stdio`.
+> **Fases:** PROD-01a (DEC-040) / PROD-02 & PROD-05 (DEC-041) / PROD-03 (DEC-042) / PROD-04 (DEC-043) — 7 ferramentas via JSON-RPC 2.0 / `stdio`.
 
 ### Invocação
 
@@ -125,7 +125,10 @@ Cliente  → {"jsonrpc":"2.0","method":"notifications/initialized"}
 | `sdlc_get_task_status` | `task_id` | `db` |
 | `sdlc_list_tasks` | — | `status`, `limit`, `db` |
 | `sdlc_audit_task` | `task_id` | `db` |
+| `sdlc_replay_task` | `task_id` | `db` |
 | `sdlc_get_metrics` | — | `db` |
+| `sdlc_ingest_plan` | `tasks` | `db` |
+| `sdlc_run_task` | `description` | `autonomy_class`, `db`, `task_id`, `correlation_id`, `task_idempotency_key` |
 
 ### Configuração de clientes e permissões SQLite
 
