@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.sdlc_cli.audit_task import run_audit
+from ...sdlc_cli.audit_task import run_audit
+from ..security import validate_db_path
 
 
 def handle_audit_task(
@@ -21,15 +22,15 @@ def handle_audit_task(
         }), True
 
     db_path = arguments.get("db") or default_db
-    if not db_path:
-        return json.dumps({
-            "status": "blocked",
-            "error": "Caminho do banco SQLite nao informado",
-        }), True
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
     try:
         report, exit_code = run_audit(task_id, db_path=db_path)
         is_error = exit_code != 0
+        if isinstance(report, dict):
+            report["schema_version"] = "1.0"
         return json.dumps(report, ensure_ascii=False), is_error
     except Exception as exc:
         return json.dumps({

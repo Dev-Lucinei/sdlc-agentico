@@ -50,8 +50,8 @@ def test_t2_env_failure_blocks_with_evidence() -> None:
     assert state["errors"][-1]["error_class"] == "ambiente"
 
 
-def test_t3_quality_gate_approves_55_percent() -> None:
-    ok, reason = quality_gate(55.0, 0)
+def test_t3_quality_gate_approves_above_threshold() -> None:
+    ok, reason = quality_gate(85.0, 0)
     assert ok is True
     assert "ok" in reason.lower() or reason == "ok"
 
@@ -139,7 +139,7 @@ def test_run_graph_smoke() -> None:
         autonomy_class="A",
         exit_code=0,
         task_id="task-6",
-        coverage_percent=55.0,
+        coverage_percent=85.0,
         critical_errors=0,
     )
     assert state["tasks"][0]["status"] == "completed"

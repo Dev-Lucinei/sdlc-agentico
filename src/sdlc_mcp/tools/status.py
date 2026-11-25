@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.sdlc_cli._readonly import ReadOnlyDBError, open_readonly
-from src.sdlc_cli.status import get_task
+from ...sdlc_cli._readonly import ReadOnlyDBError, open_readonly
+from ...sdlc_cli.status import get_task
+from ..security import validate_db_path
 
 
 def build_hitl_payload(task_id: str, db_path: str) -> dict[str, Any]:
@@ -45,11 +46,9 @@ def handle_get_task_status(
         }), True
 
     db_path = arguments.get("db") or default_db
-    if not db_path:
-        return json.dumps({
-            "status": "blocked",
-            "error": "Caminho do banco SQLite nao informado",
-        }), True
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
     try:
         conn = open_readonly(db_path)
@@ -72,6 +71,7 @@ def handle_get_task_status(
         if status == "blocked":
             task["human_action_required"] = build_hitl_payload(task_id, db_path)
 
+        task["schema_version"] = "1.0"
         return json.dumps(task, ensure_ascii=False), False
     finally:
         try:

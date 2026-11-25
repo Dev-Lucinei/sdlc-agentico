@@ -6,12 +6,13 @@ import json
 import sqlite3
 from typing import Any
 
-from src.sdlc_cli._readonly import (
+from ...sdlc_cli._readonly import (
     ReadOnlyDBError,
     get_task,
     list_events_for_task,
     open_readonly,
 )
+from ..security import validate_db_path
 
 
 def handle_replay_task(
@@ -27,11 +28,9 @@ def handle_replay_task(
         }), True
 
     db_path = arguments.get("db") or default_db
-    if not db_path or not isinstance(db_path, str):
-        return json.dumps({
-            "status": "blocked",
-            "error": "Caminho do banco SQLite nao informado",
-        }), True
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
     conn = None
     try:
@@ -53,6 +52,7 @@ def handle_replay_task(
             "count": len(events),
             "events": events,
             "read_only": True,
+            "schema_version": "1.0",
             "reexecution": False,
             "d4_fusion_applied": False,
         }

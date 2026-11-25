@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from src.ingest import IngestPlanResult, ingest_plan, parse_plan_file, validate_ingest_plan
+from ..ingest import IngestPlanResult, ingest_plan, parse_plan_file, validate_ingest_plan
 
 
 def _build_parser() -> argparse.ArgumentParser:

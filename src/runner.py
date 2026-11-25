@@ -133,12 +133,30 @@ def _build_summary(
 def _validate_summary(summary: dict[str, Any]) -> list[str]:
     try:
         from .contract_validator import validate as validate_contract
-    except Exception as exc:  # pragma: no cover - fail-safe
+    except (ImportError, ModuleNotFoundError) as exc:  # pragma: no cover - fail-safe
+        _logger = _get_runner_logger()
+        _logger.warning(
+            "contract_validator indisponivel: %s",
+            exc,
+            extra={"event": "validator.unavailable"},
+        )
         return [f"validator unavailable: {exc}"]
     try:
         return list(validate_contract(summary))
     except Exception as exc:  # pragma: no cover - fail-safe
+        _logger = _get_runner_logger()
+        _logger.exception(
+            "erro inesperado na validacao de contrato",
+            extra={"event": "validator.error"},
+        )
         return [f"validator error: {exc}"]
+
+
+def _get_runner_logger() -> "Any":
+    """Importação lazy de logger para evitar ciclo de import em nível de módulo."""
+    from .observability import get_logger
+
+    return get_logger(__name__)
 
 
 def _apply_result_to_db(

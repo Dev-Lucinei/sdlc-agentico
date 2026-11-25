@@ -3,23 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
-from src.runner import run_task
-from src.sdlc_mcp.tools.status import build_hitl_payload
-
-
-def _validate_db_path(db_path: Any) -> str | None:
-    """Valida db_path conforme Threat Model DEC-043 (.db, sem '..')."""
-    if not db_path or not isinstance(db_path, str):
-        return "Caminho do banco SQLite ('db') e obrigatorio"
-    p = Path(db_path)
-    if ".." in p.parts:
-        return "Caminho do banco invalido: traversal ('..') proibido (DEC-043)"
-    if p.suffix.lower() != ".db":
-        return "Caminho do banco invalido: extensao deve ser '.db' (DEC-043)"
-    return None
+from ...runner import run_task
+from ..security import validate_db_path
+from .status import build_hitl_payload
 
 
 def handle_run_task(
@@ -52,7 +40,7 @@ def handle_run_task(
         }), True
 
     db_path = arguments.get("db") or default_db
-    db_err = _validate_db_path(db_path)
+    db_err = validate_db_path(db_path)
     if db_err is not None:
         return json.dumps({"status": "blocked", "error": db_err}), True
 
@@ -75,4 +63,5 @@ def handle_run_task(
         tid = str(result.get("task_id") or "")
         result["human_action_required"] = build_hitl_payload(tid, str(db_path))
 
+    result["schema_version"] = "1.0"
     return json.dumps(result, ensure_ascii=False, default=str), False

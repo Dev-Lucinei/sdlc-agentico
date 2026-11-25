@@ -27,14 +27,14 @@ import time
 from pathlib import Path
 from typing import Any
 
-from src.contract_validator import validate as validate_contract
-from src.persistence import (
+from ..contract_validator import validate as validate_contract
+from ..persistence import (
     PersistenceDB,
     PersistenceIntegrityError,
     create_test_db,
     dedupe_events_by_key,
 )
-from src.state import validate_transition
+from ..state import validate_transition
 
 KNOWN_STATUSES = {
     "todo",

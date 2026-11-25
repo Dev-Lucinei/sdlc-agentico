@@ -41,6 +41,14 @@ def main(argv: list[str] | None = None) -> int:
         return ingest_main(args[1:])
 
     # Compat: sem subcomando explícito, delega ao audit-task (comportamento legado).
+    # DEPRECIADO: use 'python -m sdlc_cli audit-task' explicitamente (DEC-045/T7).
+    import sys as _sys
+
+    print(
+        "AVISO: modo sem subcomando está depreciado; "
+        "use 'python -m sdlc_cli audit-task' explicitamente.",
+        file=_sys.stderr,
+    )
     from .audit_task import main as audit_task_main
 
     return audit_task_main(args)

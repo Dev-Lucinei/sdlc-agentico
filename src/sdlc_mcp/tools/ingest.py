@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.ingest import MAX_PLAN_TASKS, ingest_plan, validate_ingest_plan
+from ...ingest import MAX_PLAN_TASKS, ingest_plan, validate_ingest_plan
+from ..security import validate_db_path
 
 
 def handle_ingest_plan(
@@ -27,11 +28,9 @@ def handle_ingest_plan(
         }), True
 
     db_path = arguments.get("db") or default_db
-    if not db_path or not isinstance(db_path, str):
-        return json.dumps({
-            "status": "error",
-            "error": "Caminho do banco SQLite nao informado",
-        }), True
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "error", "error": db_err or "Caminho invalido"}), True
 
     try:
         validated = validate_ingest_plan({"schema_version": "1", "tasks": tasks})
@@ -50,4 +49,6 @@ def handle_ingest_plan(
         }, ensure_ascii=False), True
 
     is_error = result["error"] > 0
-    return json.dumps(result, ensure_ascii=False), is_error
+    result_dict: dict[str, Any] = dict(result)
+    result_dict["schema_version"] = "1.0"
+    return json.dumps(result_dict, ensure_ascii=False), is_error

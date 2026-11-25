@@ -8,7 +8,7 @@ import os
 import tempfile
 from typing import Any
 
-from src.runner import run_task
+from ..runner import run_task
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return EXIT_CLI_ARGUMENT_ERROR if exc.code != 0 else 0
 
-    from src.task_spec import TaskSpec, load_task_spec_file
+    from ..task_spec import TaskSpec, load_task_spec_file
 
     spec: TaskSpec = {}
     if args.spec_file:

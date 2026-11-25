@@ -13,8 +13,8 @@ import logging
 import sys
 from typing import Any
 
-from src.sdlc_mcp import __version__
-from src.sdlc_mcp.protocol import (
+from . import __version__
+from .protocol import (
     INTERNAL_ERROR,
     INVALID_PARAMS,
     INVALID_REQUEST,
@@ -25,7 +25,7 @@ from src.sdlc_mcp.protocol import (
     format_tool_content,
     parse_jsonrpc_message,
 )
-from src.sdlc_mcp.tools import execute_tool, get_tools_list
+from .tools import execute_tool, get_tools_list
 
 # Logger configurado estritamente para stderr
 logger = logging.getLogger("sdlc_mcp")

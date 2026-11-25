@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.sdlc_cli._readonly import ReadOnlyDBError, open_readonly
-from src.sdlc_cli.list_tasks import _list_tasks
+from ...sdlc_cli._readonly import ReadOnlyDBError, open_readonly
+from ...sdlc_cli.list_tasks import _list_tasks
+from ..security import validate_db_path
 
 
 def handle_list_tasks(
@@ -15,11 +16,9 @@ def handle_list_tasks(
 ) -> tuple[str, bool]:
     """Lista tarefas e retorna (payload_str, is_error)."""
     db_path = arguments.get("db") or default_db
-    if not db_path:
-        return json.dumps({
-            "status": "blocked",
-            "error": "Caminho do banco SQLite nao informado",
-        }), True
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
     status_filter = arguments.get("status")
     limit = arguments.get("limit")
@@ -49,6 +48,7 @@ def handle_list_tasks(
             "count": len(tasks),
             "tasks": tasks,
             "read_only": True,
+            "schema_version": "1.0",
             "filters": {
                 "status": status_filter,
                 "limit": limit,

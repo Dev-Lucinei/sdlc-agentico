@@ -2,6 +2,18 @@
 # Thresholds absolutos: cobertura >= 80%, 0 erros criticos.
 # Sem CI/CD externo (GitHub Actions, etc.).
 
+[project]
+name = "sdlc-agentico"
+version = "0.1.0"
+description = "Núcleo determinístico do SDLC Agêntico (CLI, MCP stdio e máquina de estados)"
+requires-python = ">=3.12"
+dependencies = [
+    "jsonschema>=4.20",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

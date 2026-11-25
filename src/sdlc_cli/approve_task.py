@@ -9,8 +9,8 @@ import sys
 from datetime import datetime, timezone
 from typing import Any
 
-from src.persistence import PersistenceDB
-from src.state import validate_transition
+from ..persistence import PersistenceDB
+from ..state import validate_transition
 
 EXIT_CLI_SUCCESS = 0
 EXIT_CLI_ARGUMENT_ERROR = 10
