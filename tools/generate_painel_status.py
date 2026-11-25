@@ -92,9 +92,13 @@ def _build_decisions_log(
     """Monta o campo decisions_log como string descritiva."""
     parts = []
     for row in rows:
-        parts.append(
-            f"{row['id']} ({row['data']}, Classe {row['classe']}): {row['titulo']} — {row['status']}"
+        titulo = row["titulo"]
+        status = row["status"]
+        entry = (
+            f"{row['id']} ({row['data']}, Classe {row['classe']}): "
+            f"{titulo} — {status}"
         )
+        parts.append(entry)
     # Acrescenta referência ao número máximo de DEC explicitamente
     max_padded = f"{max_dec:03d}"
     summary = "; ".join(parts)
