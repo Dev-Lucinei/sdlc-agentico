@@ -1,0 +1,42 @@
+{
+  "_comment": "Configuração de referência do servidor sdlc-mcp para clientes MCP locais.",
+  "_nota_governanca": "Operational approval via MCP != PO value acceptance (DEC-039). Ver AGENTS.md.",
+  "mcpServers": {
+    "sdlc-mcp": {
+      "_descricao": "Servidor MCP local do SDLC Agêntico (PROD-01a, 4 tools read-only)",
+      "command": "python3",
+      "args": [
+        "-m",
+        "src.sdlc_mcp",
+        "--db",
+        "${SDLC_DB_PATH}"
+      ],
+      "cwd": "${SDLC_PROJECT_ROOT}",
+      "env": {
+        "PYTHONPATH": "${SDLC_PROJECT_ROOT}"
+      }
+    }
+  },
+  "_exemplos_por_cliente": {
+    "opencode": {
+      "_arquivo": "~/.opencode/config.json ou $OPENCODE_CONFIG",
+      "_formato": "Copiar o bloco 'mcpServers' acima para o arquivo de configuração do OpenCode"
+    },
+    "agy_cli": {
+      "_arquivo": "~/.gemini/antigravity-cli/config.json (ou equivalente)",
+      "_formato": "Copiar o bloco 'mcpServers' acima para o arquivo de configuração do AGY"
+    },
+    "generico": {
+      "_descricao": "Qualquer cliente compatível com MCP 2024-11-05 stdio",
+      "_requisito": "O cliente deve suportar transporte stdio (stdin/stdout JSON-RPC 2.0)"
+    }
+  },
+  "_variaveis": {
+    "SDLC_PROJECT_ROOT": "Caminho absoluto para /home/<usuario>/projetos/sdlc-agentico",
+    "SDLC_DB_PATH": "Caminho absoluto para o banco SQLite (ex: /home/<usuario>/.local/sdlc/sdlc.db)"
+  },
+  "_seguranca": {
+    "permissoes_db": "chmod 0600 $SDLC_DB_PATH  # proteger banco de outros usuários",
+    "sem_auth": "O servidor MCP stdio não implementa autenticação; confie apenas no processo local"
+  }
+}

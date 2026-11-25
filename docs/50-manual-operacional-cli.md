@@ -96,3 +96,59 @@ python3 -m sdlc_cli run-task \
 ```
 
 > **Atenção:** Qualquer comando que não conste exatamente na `--whitelist-json` será bloqueado deterministicamente sem side-effects e sem invocação de shell (`shell=False`).
+
+---
+
+## 3. Servidor MCP Local (`sdlc-mcp`)
+
+> **Fase:** PROD-01a (DEC-040) / PROD-02 & PROD-05 (DEC-041) — 4 ferramentas read-only via JSON-RPC 2.0 / `stdio`.
+
+### Invocação
+
+```bash
+# Iniciar o servidor MCP (stdin/stdout ficam reservados exclusivamente para JSON-RPC 2.0)
+python3 -m src.sdlc_mcp [--db /caminho/sdlc.db]
+```
+
+### Handshake obrigatório (spec `2024-11-05`)
+
+```text
+Cliente  → {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{}}}
+Servidor → {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"sdlc-mcp","version":"0.1.0"}}}
+Cliente  → {"jsonrpc":"2.0","method":"notifications/initialized"}
+```
+
+### Ferramentas disponíveis
+
+| Tool | Obrigatórios | Opcionais |
+|---|---|---|
+| `sdlc_get_task_status` | `task_id` | `db` |
+| `sdlc_list_tasks` | — | `status`, `limit`, `db` |
+| `sdlc_audit_task` | `task_id` | `db` |
+| `sdlc_get_metrics` | — | `db` |
+
+### Configuração de clientes e permissões SQLite
+
+- Ver `.agents/examples/mcp-client-config.json` para templates de configuração (OpenCode, AGY CLI e genérico).
+- Ver a skill agêntica `.agents/skills/sdlc-operator/SKILL.md` (PROD-02) para regras de operação por agentes.
+- **Permissões recomendadas do banco SQLite:** restringir leitura/escrita apenas ao operador dono do arquivo:
+
+```bash
+chmod 0600 /caminho/para/sdlc.db
+stat -c "%a %n" /caminho/para/sdlc.db
+# → 600 /caminho/para/sdlc.db
+```
+
+### Regra de Ouro
+
+Aprovação operacional via MCP (`human_action_required`) **NÃO** equivale a aceite de valor do PO (`approved`). Ver DEC-039 e `.agents/DECISIONS.md`.
+
+### Troubleshooting MCP
+
+| Sintoma | Causa provável | Solução |
+|---|---|---|
+| Servidor não inicia | Python 3.12 ausente ou `src/sdlc_mcp` fora do `PYTHONPATH` | Verificar `python3 --version` ≥ 3.12 e definir `cwd`/`PYTHONPATH` para a raiz do repo |
+| JSON inválido na resposta | Contaminação de `stdout` por logs ou `print()` | Garantir que nenhum `print()` foi adicionado em `src/sdlc_mcp/`; logs vão apenas para `stderr` |
+| `{"error":{"code":-32601}}` | Método ou ferramenta desconhecida | Verificar nome (`initialize`, `tools/list`, `tools/call`) e que a tool pertence às 4 read-only |
+| Banco não encontrado | `--db` não informado ou caminho inexistente | Passar `--db` na inicialização/chamada ou criar o banco antes via `run-task` |
+| `isError: true` na resposta da tool | Erro semântico (`task_id` inexistente ou DB inacessível) | Ler o JSON em `result.content[0].text` para detalhes do erro |

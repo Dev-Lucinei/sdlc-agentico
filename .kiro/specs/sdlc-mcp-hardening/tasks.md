@@ -1,8 +1,8 @@
 # Tasks: Hardening e Configuração de Clientes MCP (PROD-05)
 
-> **Status:** draft
+> **Status:** done (implementação concluída — aguarda aceite de valor PO, Classe C)
 > **Criado:** 2026-11-24
-> **Atualizado:** 2026-11-24
+> **Atualizado:** 2026-11-24 (PROD-05 concluída)
 > **Fase:** PROD-05 — Hardening
 
 ---
@@ -12,9 +12,9 @@
 | Métrica | Valor |
 |---------|-------|
 | Total de tarefas | 4 |
-| Concluídas | 0 |
+| Concluídas | 4 |
 | Em progresso | 0 |
-| Pendentes | 4 |
+| Pendentes | 0 |
 | Esforço total estimado (PERT) | ~0.75d |
 
 ---
@@ -134,17 +134,17 @@ flowchart TD
 ## Definition of Done (DoD)
 
 ### Governança
-- [ ] DEC Classe C de kickoff PROD-05 registrada
-- [ ] Índice `.agents/DECISIONS.md` atualizado
-- [ ] Commit R3 pré-implementação no `git log`
+- [x] DEC Classe C de kickoff PROD-05 registrada (DEC-041)
+- [x] Índice `.agents/DECISIONS.md` atualizado
+- [x] Commit R3 pré-implementação no `git log` (`bd4b3c4`)
 
 ### Funcional
-- [ ] `.agents/examples/mcp-client-config.json` existe com seção `mcpServers` para OpenCode/AGY/genérico
-- [ ] `docs/50-manual-operacional-cli.md` contém seção sobre servidor MCP com as 4 tools
-- [ ] Manual inclui troubleshooting com ≥ 4 problemas comuns
-- [ ] Recomendação de `chmod 0600` documentada
+- [x] `.agents/examples/mcp-client-config.json` existe com seção `mcpServers` para OpenCode/AGY/genérico
+- [x] `docs/50-manual-operacional-cli.md` contém seção sobre servidor MCP com as 4 tools
+- [x] Manual inclui troubleshooting com ≥ 4 problemas comuns (5 problemas)
+- [x] Recomendação de `chmod 0600` documentada
 
 ### Qualidade
-- [ ] `.agents/examples/mcp-client-config.json` parseia como JSON válido
-- [ ] `docs/README.md` indexa docs/50 com data atualizada
-- [ ] `make audit-g2` exit 0 (não-regressão)
+- [x] `.agents/examples/mcp-client-config.json` parseia como JSON válido
+- [x] `docs/README.md` indexa docs/50 com data atualizada
+- [x] `make audit-g2` exit 0 (não-regressão; 362 passed, 89.02%)
