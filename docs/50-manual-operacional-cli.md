@@ -155,3 +155,87 @@ Aprovação operacional via MCP (`human_action_required`) **NÃO** equivale a ac
 | `{"error":{"code":-32601}}` | Método ou ferramenta desconhecida | Verificar nome (`initialize`, `tools/list`, `tools/call`) e que a tool pertence às 4 read-only |
 | Banco não encontrado | `--db` não informado ou caminho inexistente | Passar `--db` na inicialização/chamada ou criar o banco antes via `run-task` |
 | `isError: true` na resposta da tool | Erro semântico (`task_id` inexistente ou DB inacessível) | Ler o JSON em `result.content[0].text` para detalhes do erro |
+
+---
+
+## 5. Runbook SQLite — Manutenção e Integridade do Banco
+
+> **Status:** `condicional` (complemento operacional, DEC-045/T13).
+
+### 5.1 Localização do banco
+
+O banco SQLite (`*.db`) é passado via `--db <caminho>` em todos os subcomandos.
+Não existe banco padrão global — cada pipeline define seu path explicitamente.
+
+```bash
+# Exemplo de uso com path explícito
+python3 -m sdlc_cli run-task --description "Tarefa X" --db /tmp/sdlc.db
+python3 -m sdlc_cli status --db /tmp/sdlc.db --task-id <TASK_ID>
+```
+
+### 5.2 WAL e concorrência
+
+O banco é configurado automaticamente em toda conexão com:
+
+| PRAGMA | Valor | Efeito |
+|--------|-------|--------|
+| `journal_mode` | `WAL` | Leituras concorrentes sem bloquear escritas |
+| `busy_timeout` | `5000` ms | Retry automático em lock contention (5 s) |
+| `foreign_keys` | `ON` | Integridade referencial obrigatória |
+
+### 5.3 Backup e restore
+
+```bash
+# Backup via CLI SQLite (modo online, WAL-safe)
+sqlite3 /caminho/sdlc.db ".backup /caminho/sdlc-backup.db"
+
+# Restore via script Python (valida integridade antes de copiar)
+python3 -c "
+from src.persistence import restore_backup
+restore_backup('/caminho/sdlc-backup.db', '/caminho/sdlc-novo.db', overwrite=False)
+print('Restore concluído.')
+"
+```
+
+> **Nota:** `restore_backup()` valida `PRAGMA integrity_check` **e** a cadeia SHA-256
+> antes de copiar. Se a cadeia estiver inválida, levanta `PersistenceIntegrityError`
+> sem copiar nada.
+
+### 5.4 Verificação de integridade
+
+```bash
+# Verificar integridade estrutural do SQLite
+sqlite3 /caminho/sdlc.db "PRAGMA integrity_check"
+# Resultado esperado: ok
+
+# Verificar cadeia de eventos e metadados via audit-task (Check 2)
+python3 -m sdlc_cli audit-task --db /caminho/sdlc.db --task-id <TASK_ID>
+# "chain_integrity": {"pass": true}
+
+# Ou via MCP (sdlc_audit_task tool)
+# {"schema_version": "1.0", "verdict": "PASS", ...}
+```
+
+### 5.5 Checklist operacional
+
+| Situação | Ação |
+|----------|------|
+| Banco corrompido | `restore_backup()` a partir do último backup válido |
+| Banco cresceu muito | `sqlite3 <db> VACUUM` (apenas fora de operação com WAL fechado) |
+| WAL não aplicado | `sqlite3 <db> "PRAGMA wal_checkpoint(FULL)"` |
+| Tarefa travada em `blocked` | `python3 -m sdlc_cli approve-task ... --action unblock` |
+| Auditoria falhou em `chain_integrity` | Revisar eventos com `replay`; restaurar backup se necessário |
+| Banco inacessível via MCP | Verificar permissão (`chmod 0600 <db>`), path e extensão `.db` |
+
+### 5.6 Segurança de path (MCP)
+
+O servidor MCP rejeita automaticamente caminhos de banco inseguros via `validate_db_path()` (DEC-045/T3):
+
+- **Bloqueado:** caminhos com `..` (path traversal)
+- **Bloqueado:** extensões diferentes de `.db`
+- **Permitido:** caminhos absolutos com extensão `.db`
+
+```json
+// Exemplo de erro de segurança MCP
+{"status": "blocked", "error": "Path traversal ('..') não permitido"}
+```

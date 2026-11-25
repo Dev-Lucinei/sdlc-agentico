@@ -1,6 +1,15 @@
-"""Grafo de orquestracao (Fase 1) - simulacao local sem LangGraph.
+"""Grafo de orquestração — máquina de estados Python pura (Fase 1, DEC-045/T12).
 
-Nos: design -> architecture -> coding -> tdd -> qa -> human_review -> pr_generation
+ESTADO ATUAL: Implementação como máquina de estados sequencial Python pura,
+**sem LangGraph**. O uso de LangGraph permanece condicional (CR-009-C dormente,
+DEC-018). Se/quando LangGraph for reativado, criar ADR/DEC Classe C e isolar
+a implementação atrás de interface antes de substituir esta máquina de estados.
+
+Nós em ordem de execução (todos chamados sequencialmente por ``run_graph``):
+  design → architecture → coding → tdd → qa → human_review → pr_generation
+
+Função principal: ``run_graph(state, ...)`` — executa todos os nós em sequência,
+gerenciando correlation_id, métricas e log estruturado. Retorna o estado final.
 """
 
 from __future__ import annotations

@@ -1,144 +1,27 @@
-"""Camada de persistência SQLite — SoT + Event Log append-only (Fase 1).
+"""Classe PersistenceDB — banco SQLite para SoT + Event Log (DEC-045/T11).
 
-- Tabelas: events (imutável), tasks, decisions.
-- Event Log: INSERT only; keyless events permanecem append-only; eventos COM idempotency_key
-  passam por dedupe atômico (DEC-033: UNIQUE parcial + INSERT ... ON CONFLICT DO NOTHING).
-- Hash de integridade: SHA-256 do payload + timestamp/hash anterior (chain hash).
-- Banco descartável para testes (path None => :memory: ou tempfile).
-
-DEC-033: dedupe atômico para eventos com idempotency_key (UNIQUE parcial);
-keyless permanece append-only.
-
-Hardening (DEC-032 F2.2-téc): conexões aplicam PRAGMA journal_mode=WAL (arquivo),
-busy_timeout=5000 e foreign_keys=ON. verify_chain() retorna ChainVerificationResult
-estruturado (ok/eventos_verificados/primeiro_elo_invalido) — API pública alterada de
-bool para resultado; use `.ok` para o veredito booleano. Backup via backup_to();
-restore via restore_backup() (valida integridade antes de copiar).
+Contém toda a lógica de conexão, schema, pragmas e operações de tasks/events/decisions.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
-import shutil
 import sqlite3
 import uuid
-from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .observability import get_logger
+from ..observability import get_logger
+from ._hash import _canonical, _now, compute_hash
+from ._types import (
+    ChainVerificationResult,
+    InsertResult,
+    InsertTaskResult,
+    PersistenceIntegrityError,
+    TaskIdempotencyConflict,
+)
 
 logger = get_logger(__name__)
-
-__all__ = [
-    "ChainVerificationResult",
-    "InsertResult",
-    "InsertTaskResult",
-    "TaskIdempotencyConflict",
-    "PersistenceIntegrityError",
-    "restore_backup",
-    "PersistenceDB",
-    "PersistenceStore",
-    "SqlitePersistence",
-    "compute_hash",
-    "dedupe_events_by_key",
-    "create_persistence_db",
-    "create_db",
-    "create_test_db",
-    "Persistence",
-    "SQLiteStore",
-    "EventLog",
-    "SQLitePersistence",
-]
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def _canonical(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
-
-
-class PersistenceIntegrityError(RuntimeError):
-    """Cadeia de integridade do event log inválida (modo estrito) ou backup corrompido."""
-
-
-class TaskIdempotencyConflict(PersistenceIntegrityError):
-    """Conflito/ambiguidade de idempotência de task (LAC-IDEMP-02/D4).
-
-    Levantado quando a mesma idempotency_key já existe para uma task com
-    identidade conflitante (ex.: caller fornece task_id diferente do original).
-    Nunca ocorre fusão silenciosa.
-    """
-
-
-@dataclass(frozen=True)
-class ChainVerificationResult:
-    """Resultado estruturado da verificação da cadeia SHA-256 do event log."""
-
-    ok: bool
-    eventos_verificados: int
-    primeiro_elo_invalido: int | None  # rowid do primeiro evento com hash inválido
-
-
-@dataclass(frozen=True)
-class InsertResult:
-    """Resultado de insert_event (DEC-033).
-
-    event_id: id do evento persistido — ou, quando deduplicated=True, o event_id
-    do registro ORIGINAL já existente para a mesma idempotency_key.
-    deduplicated: True quando a reentrega foi no-op deduplicado (nada inserido,
-    chain hash preservado, sem exceção).
-    """
-
-    event_id: str
-    deduplicated: bool
-
-
-@dataclass(frozen=True)
-class InsertTaskResult:
-    """Resultado de insert_task (LAC-IDEMP-02/D4).
-
-    task_id: id da task persistida — ou, quando deduplicated=True, o task_id
-    do registro ORIGINAL já existente para a mesma idempotency_key.
-    deduplicated: True quando a reentrega foi no-op deduplicado (sem fusão).
-
-    Compatibilidade retroativa: comporta-se como str do task_id em __str__,
-    __eq__ (comparável com str) e __hash__ (coerente com str). Callers legados
-    que tratam o retorno como str continuam funcionando.
-    """
-
-    task_id: str
-    deduplicated: bool
-
-    def __str__(self) -> str:
-        return self.task_id
-
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, (InsertTaskResult, str)):
-            other_id = other.task_id if isinstance(other, InsertTaskResult) else other
-            return self.task_id == other_id
-        return NotImplemented
-
-    def __hash__(self) -> int:
-        return hash(self.task_id)
-
-
-# sqlite3: permite bind direto de InsertTaskResult como parâmetro.
-sqlite3.register_adapter(InsertTaskResult, str)
-
-
-def compute_hash(
-    payload: Any,
-    previous_timestamp: str = "",
-    previous_hash: str = "",
-) -> str:
-    """SHA-256 do payload (canônico) + timestamp anterior + hash anterior."""
-    data = f"{_canonical(payload)}|{previous_timestamp or ''}|{previous_hash or ''}"
-    return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
 class PersistenceDB:
@@ -669,7 +552,7 @@ class PersistenceDB:
         params.append(self._task_id_arg(task_id))
         conn = self.connect()
         cur = conn.execute(
-            f"UPDATE tasks SET {', '.join(sets)} WHERE task_id = ?", params
+            f"UPDATE tasks SET {', '.join(sets)} WHERE task_id = ?", params  # noqa: S608
         )
         conn.commit()
         return cur.rowcount > 0
@@ -769,7 +652,7 @@ class PersistenceDB:
         params.append(decision_id)
         conn = self.connect()
         cur = conn.execute(
-            f"UPDATE decisions SET {', '.join(sets)} WHERE decision_id = ?", params
+            f"UPDATE decisions SET {', '.join(sets)} WHERE decision_id = ?", params  # noqa: S608
         )
         conn.commit()
         return cur.rowcount > 0
@@ -792,82 +675,3 @@ class PersistenceDB:
             "lacunas": _load(row["lacunas"]),
             "created_at": row["created_at"],
         }
-
-
-def dedupe_events_by_key(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Colapsa duplicatas de mesma idempotency_key não-nula, mantendo a primeira ocorrência.
-
-    Eventos com idempotency_key None (keyless) passam todos sem colapsar entre si.
-    Preserva a ordem de entrada, não muta a entrada e retorna uma nova lista.
-    """
-    seen: set[str] = set()
-    result: list[dict[str, Any]] = []
-    for ev in events:
-        key = ev.get("idempotency_key")
-        if key is not None:
-            if key in seen:
-                continue
-            seen.add(key)
-        result.append(ev)
-    return result
-
-
-# Aliases
-PersistenceStore = PersistenceDB
-SqlitePersistence = PersistenceDB
-Persistence = PersistenceDB
-SQLiteStore = PersistenceDB
-EventLog = PersistenceDB
-SQLitePersistence = PersistenceDB
-
-
-def restore_backup(
-    backup_path: str | Path,
-    target_path: str | Path,
-    *,
-    overwrite: bool = False,
-) -> Path:
-    """Restaura um backup validado para `target_path`.
-
-    Valida o backup (PRAGMA integrity_check == 'ok' e verify_chain ok) antes de
-    copiar. O alvo NÃO deve estar aberto por outra conexão desta camada; se já
-    existir, exige overwrite=True. Retorna o Path restaurado.
-    """
-    src = Path(backup_path)
-    dest = Path(target_path)
-    if not src.exists():
-        raise FileNotFoundError(f"backup não encontrado: {src}")
-    if dest.exists() and not overwrite:
-        raise FileExistsError(f"alvo já existe (use overwrite=True): {dest}")
-    raw = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
-    raw.row_factory = sqlite3.Row
-    try:
-        row = raw.execute("PRAGMA integrity_check").fetchone()
-        if row is None or row[0] != "ok":
-            raise PersistenceIntegrityError(
-                f"integrity_check falhou no backup: {row[0] if row else 'sem resultado'}"
-            )
-        result = PersistenceDB._verify_connection(raw)
-        if not result.ok:
-            raise PersistenceIntegrityError(
-                f"cadeia de integridade inválida no backup (rowid={result.primeiro_elo_invalido})"
-            )
-    finally:
-        raw.close()
-    shutil.copy2(src, dest)
-    return dest
-
-
-def create_persistence_db(path: str | Path | None = None) -> PersistenceDB:
-    db = PersistenceDB(path=path)
-    db.connect()
-    return db
-
-
-def create_db(path: str | Path | None = None) -> PersistenceDB:
-    return create_persistence_db(path)
-
-
-def create_test_db() -> PersistenceDB:
-    return create_persistence_db(None)
-

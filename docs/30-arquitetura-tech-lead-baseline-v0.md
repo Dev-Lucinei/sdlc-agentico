@@ -7,8 +7,8 @@ status: "done/condicional"
 ---
 
 > **⚠️ DOCUMENTO HISTÓRICO — métricas e estados aqui registrados estão desatualizados.**
-> Métricas vigentes: **400 testes, 88,61% cobertura** (`make audit-g2` exit 0, pós-DEC-044, commit `b03a185`).
-> Implementação vigente: `src/` (Fase 1 + PROD-01a..05 — CLI, MCP, ingestão em lote).
+> Métricas vigentes: **437 testes, 88,99% cobertura** (`make audit-g2` exit 0, pós-DEC-045, commit `bb730fe`).
+> Implementação vigente: `src/` (Fase 1 + PROD-01a..05 + Wave 1–2 DEC-045 — CLI, MCP, ingestão em lote, imports relativos, security.py MCP, `schema_version`, `correlation_scope`).
 > Fonte única de telemetria volátil: `docs/00-painel-gerencial-consolidado.md` §0 (DEC-029).
 > Fonte de verdade operacional: `AGENTS.md` §Verificação.
 > Este artefato preserva o registro da proposta técnica original (baseline v0, 2026-11-13); não usar para métricas ou status vigentes.
