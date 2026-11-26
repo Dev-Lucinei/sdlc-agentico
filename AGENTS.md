@@ -2,7 +2,7 @@
 
 Repo de **documentação canônica** do projeto SDLC Agêntico (baseline v0 **publicada**, DEC-024) **+ implementação da Fase 1 (Python 3.12) concluída**. Tratá-lo como fonte documental permanente do projeto: manter índice e artefatos consistentes, não tratar como descartável.
 
-> **Última atualização:** 2026-11-26 — autonomia operacional A/B/C anti-microconfirmação reforçada no AGENTS; arquivamento lógico `docs/historico/` (Opção A) aplicado; estado pós-DEC-044 preservado (400 testes, 88,61%, MCP 7 tools).
+> **Última atualização:** 2026-11-26 — autonomia operacional A/B/C anti-microconfirmação reforçada no AGENTS; arquivamento lógico `docs/historico/` (Opção A) aplicado; estado pós-DEC-044 preservado (437 testes, 89,03%, MCP 7 tools).
 
 ## O que este repo É (e o que não é)
 - **Documentação canônica + implementação da Fase 1 concluída e PROD-01a..05 aprovados.** A Fase 1 (F-ÚNICO-1) está `done` (execução): stack Python 3.12 (DEC-018). Aceite de valor PROD-01a..05 **aprovado pelo PO em DEC-044 (2026-11-25, Classe C)**. Suíte atual (medição em master, pós-DEC-044): **400 testes passando, cobertura 88,61%**, `make audit-g2` exit 0 (evidência: `b03a185`). Threshold `fail_under` lido de `pyproject.toml` (valor vigente: 80, ratificado DEC-036). Histórico de commits: `git log`. Aceite de valor é ato exclusivo do PO — **execuções nunca são `approved` por inferência**; E1–E3 aprovados em DEC-030 (2026-11-18, Classe C); PROD-01a..05 aprovados em DEC-044 (2026-11-25, Classe C); E4 e demais artefatos seguem **não aprovados**.
@@ -14,7 +14,7 @@ Repo de **documentação canônica** do projeto SDLC Agêntico (baseline v0 **pu
 - **Ativos (carregar por padrão):** `AGENTS.md`, `docs/README.md`, `docs/00-painel-gerencial-consolidado.md` (§0 telemetria volátil, DEC-029), `.agents/DECISIONS.md` (índice DEC-001..045), `.agents/schemas/`.
 - **Arquivo (fora do caminho ativo, não carregar por padrão):** `docs/archive/historico/`, `docs/archive/legacy/` (10,20,30,40,42,48,50,ONBOARDING, DECISIONS, decisions, adr), `docs/archive/adr/`, `archive/kiro-specs/`. Git history preserva rastreabilidade.
 - **Decisões:** `.agents/DECISIONS.md` é índice; corpos em `docs/archive/decisions/` (consulta sob demanda; tooling depende). Não reescrever por rotina; mudanças formais exigem decisão explícita.
-- **Código/gates:** `src/`, `tests/` (400, 88,61%, `make audit-g2` exit 0), `Makefile`/`pyproject.toml`. `tools/generate_painel_status.py --check` para drift.
+- **Código/gates:** `src/`, `tests/` (437, 89,03%, `make audit-g2` exit 0), `Makefile`/`pyproject.toml`. `tools/generate_painel_status.py --check` para drift.
 - Conflito => `[LACUNA]` + escalar. Sem stubs/cópias.
 
 ## Regras duras (não violar)
@@ -38,7 +38,7 @@ Repo de **documentação canônica** do projeto SDLC Agêntico (baseline v0 **pu
 - Mensagens de commit e docs podem citar sessões/subagentes (`ses_...`) — preservar rastreabilidade.
 
 ## Verificação
-- Gates **funcionais** (Python 3.12, DEC-018): `make lint` (ruff — `ruff check .`), `make typecheck` (mypy — escopo `src`), `make test` (pytest; coleta tolerante a repo sem testes), `make build` (placeholder documental), `make audit` (G0–G3 + verificação de `pyproject.toml`, fail-closed exit 6 se ausente), `make audit-g2` (G2 executável, DEC-032 F2.1-téc: ruff + mypy + pytest com cobertura ≥ `fail_under` lido do `pyproject.toml` + SAST `ruff --select S src/`; fail-closed). Suíte atual (master, pós-DEC-044, commit `b03a185`): **400 testes passando, cobertura 88,61%**, `make audit-g2` exit 0 (≥ `fail_under=80` lido de `pyproject.toml`; DEC-036). "Verificar" também = checar consistência cruzada: `docs/README.md` (índice/status) ↔ artefatos numerados ↔ JSON machine-readable (`.agents/schemas/painel-status.json`, derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/`; regenerar via `python3 tools/generate_painel_status.py` a cada DEC; auditar drift via `--check`). Após qualquer edição, confira os três.
+- Gates **funcionais** (Python 3.12, DEC-018): `make lint` (ruff — `ruff check .`), `make typecheck` (mypy — escopo `src`), `make test` (pytest; coleta tolerante a repo sem testes), `make build` (placeholder documental), `make audit` (G0–G3 + verificação de `pyproject.toml`, fail-closed exit 6 se ausente), `make audit-g2` (G2 executável, DEC-032 F2.1-téc: ruff + mypy + pytest com cobertura ≥ `fail_under` lido do `pyproject.toml` + SAST `ruff --select S src/`; fail-closed). Suíte atual (medição em master, pós-DEC-044): **437 testes passando, cobertura 89,03%**, `make audit-g2` exit 0 (≥ `fail_under=80` lido de `pyproject.toml`; evidência nesta execução). "Verificar" também = checar consistência cruzada: `docs/README.md` (índice/status) ↔ artefatos numerados ↔ JSON machine-readable (`.agents/schemas/painel-status.json`, derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/`; regenerar via `python3 tools/generate_painel_status.py` a cada DEC; auditar drift via `--check`). Após qualquer edição, confira os três.
 - Antes de editar um canônico, leia `docs/README.md` e o artefato afetado integralmente; depois, propague a mudança de status/estado para o índice e o painel se aplicável.
 
 ## Perguntas abertas / lacunas conhecidas
