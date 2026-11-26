@@ -13,6 +13,7 @@ import logging
 import sys
 from typing import Any
 
+from ..observability import correlation_scope, new_correlation_id
 from . import __version__
 from .protocol import (
     INTERNAL_ERROR,
@@ -139,12 +140,19 @@ class MCPServer:
                     self.emit_response(err)
                     return
 
+                raw_cid = tool_args.get("correlation_id")
+                cid = (
+                    raw_cid
+                    if isinstance(raw_cid, str) and raw_cid.strip()
+                    else new_correlation_id()
+                )
                 try:
-                    payload_str, is_error = execute_tool(
-                        tool_name, tool_args, default_db=self.db_path
-                    )
-                    tool_result = format_tool_content(payload_str, is_error=is_error)
-                    self.emit_response(format_success_response(req_id, tool_result))
+                    with correlation_scope(cid):
+                        payload_str, is_error = execute_tool(
+                            tool_name, tool_args, default_db=self.db_path
+                        )
+                        tool_result = format_tool_content(payload_str, is_error=is_error)
+                        self.emit_response(format_success_response(req_id, tool_result))
                 except KeyError:
                     err = format_error_response(
                         req_id, METHOD_NOT_FOUND, f"Ferramenta desconhecida: {tool_name}"

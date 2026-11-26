@@ -1,6 +1,10 @@
-"""Testes para correlation_scope() em src.observability (T9, DEC-045)."""
+"""Testes para correlation_scope() e propagação em entrypoints (T9, DEC-045 / P2)."""
 
 from __future__ import annotations
+
+import io
+import json
+from unittest.mock import patch
 
 import pytest
 
@@ -77,3 +81,97 @@ def test_correlation_scope_exported_in_all() -> None:
     """correlation_scope deve estar em __all__ de observability."""
     from src import observability
     assert "correlation_scope" in observability.__all__
+
+
+def test_mcp_tools_call_propagates_correlation_id_from_args(tmp_path) -> None:
+    """tools/call deve setar correlation_id do argumento no contexto durante execução."""
+    from src.sdlc_mcp.server import MCPServer
+
+    server = MCPServer(db_path=str(tmp_path / "corr.db"))
+    seen: list[str | None] = []
+
+    def fake_execute(name, arguments, default_db=None):
+        seen.append(get_correlation_id())
+        return json.dumps({"ok": True}), False
+
+    out = io.StringIO()
+    req = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "sdlc_get_metrics",
+            "arguments": {"correlation_id": "cid-mcp-123"},
+        },
+    })
+    with patch("sys.stdout", out), patch(
+        "src.sdlc_mcp.server.execute_tool", side_effect=fake_execute
+    ):
+        server.handle_message(req)
+
+    assert seen == ["cid-mcp-123"]
+    resp = json.loads(out.getvalue().strip())
+    assert resp["id"] == 1
+    assert "result" in resp
+    assert get_correlation_id() is None
+
+
+def test_mcp_tools_call_generates_correlation_id_when_absent(tmp_path) -> None:
+    """tools/call sem correlation_id deve gerar cid e expor no contexto."""
+    from src.sdlc_mcp.server import MCPServer
+
+    server = MCPServer(db_path=str(tmp_path / "corr.db"))
+    seen: list[str | None] = []
+
+    def fake_execute(name, arguments, default_db=None):
+        seen.append(get_correlation_id())
+        return json.dumps({"ok": True}), False
+
+    out = io.StringIO()
+    req = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/call",
+        "params": {"name": "sdlc_get_metrics", "arguments": {}},
+    })
+    with patch("sys.stdout", out), patch(
+        "src.sdlc_mcp.server.execute_tool", side_effect=fake_execute
+    ):
+        server.handle_message(req)
+
+    assert len(seen) == 1
+    assert isinstance(seen[0], str) and seen[0].strip()
+    assert get_correlation_id() is None
+
+
+def test_mcp_tools_call_stdout_purity_with_correlation(tmp_path) -> None:
+    """Stdout MCP deve conter apenas JSON-RPC, mesmo com correlation_scope ativo."""
+    from src.persistence import create_persistence_db
+    from src.sdlc_mcp.server import MCPServer
+
+    db_path = str(tmp_path / "corr.db")
+    create_persistence_db(db_path)
+
+    stdout_buf = io.StringIO()
+    stderr_buf = io.StringIO()
+    server = MCPServer(db_path=db_path, stdout_stream=stdout_buf, stderr_stream=stderr_buf)
+
+    req = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+            "name": "sdlc_get_metrics",
+            "arguments": {"db": db_path, "correlation_id": "cid-purity"},
+        },
+    })
+    server.handle_message(req)
+
+    raw = stdout_buf.getvalue()
+    lines = [line for line in raw.splitlines() if line.strip()]
+    assert len(lines) == 1
+    parsed = json.loads(lines[0])
+    assert parsed["jsonrpc"] == "2.0"
+    assert parsed["id"] == 10
+    assert "result" in parsed
+    assert "cid-purity" not in raw
