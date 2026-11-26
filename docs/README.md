@@ -1,6 +1,6 @@
 # Índice de Documentação — `docs/`
 
-- **Data da última atualização:** Atualizado 2026-11-25 — documentação sincronizada com estado pós-DEC-044: PROD-01a..05 `approved`, 400 testes / 88,61% cobertura, MCP com 7 tools, CLI operacional, gerador `tools/generate_painel_status.py` implementado; lacunas stale `gerador_*_ausente` removidas do JSON derivado; banners históricos adicionados a `docs/30` e `docs/42`; `AGENTS.md` atualizado.
+- **Data da última atualização:** 2026-11-26 — arquivamento lógico de `docs/historico/` (Opção A, Pareto 80/20): banners padronizados "consulta sob demanda", `docs/historico/README.md` criado, política de leitura atualizada em `docs/README.md` e `AGENTS.md`. Estado pós-DEC-044 preservado (400 testes / 88,61%, MCP 7 tools).
 - **Projeto:** `sdlc-agentico`
 - **Contexto:** baseline v0 PUBLICADA (DEC-024); Fase 1 done; E1–E3 approved (DEC-030); PROD-01a..05 approved (DEC-044); F-ÚNICO-2 em andamento.
 - **Estado observado:** baseline v0 **publicada** (6/6 critérios PASS, DEC-024); F-ÚNICO-1 concluída; PROD-01a..05 implementados e aceite de valor PO aprovado (DEC-044, 2026-11-25, Classe C): **400 testes passando, cobertura 88,61%**, `make audit-g2` exit 0 (commit `b03a185`; `fail_under` lido de `pyproject.toml`, valor vigente 80); **aceite de valor E1–E3 APROVADO (DEC-030, Classe C)**; **aceite de valor PROD-01a..05 APROVADO (DEC-044, Classe C)**; E4 fora do escopo e não aprovado; KPIs não instrumentáveis (lacuna mantida). Ver `00-painel-gerencial-consolidado.md`. Telemetria volátil (capacidade/alocação): **`docs/00` §0 "Status dinâmico" é a fonte única** (DEC-029).
@@ -32,9 +32,11 @@ Porta de entrada humana do projeto: o que o projeto é, como rodar e quem decide
 | `42-mapeamento-gates-makefile-v0.md` | Design (TL) t2: mapeamento Design/Arquitetura/Coding/QA → `make lint-ads` / `make test-unit` / `make test-integration` (assinaturas de entrada/saída); §2 reduzido a ponteiro para a tabela canônica (`docs/48 §(v)` + `src/exit_codes.py`, E1/DEC-030); Makefile criado (parametrizado); thresholds reais: D-V0-06 materializado (DEC-022). Proposta de design, não implementação. **⚠️ HISTÓRICO/SUPERSEDED — implementação vigente é `src/` (400 testes, 88,61%); ver `AGENTS.md`.** | `tech-lead` (subagente; classe B; t2). | `condicional` (histórico) |
 | `README.md` | Este índice: política canônica, inventário dos artefatos canônicos e registro de rastreabilidade da remoção dos não canônicos. | Atualização documental (2026-11-25 — sincronização pós-DEC-044). | `done` |
 
-## `docs/historico/` — propostas v0 superseded (não canônicos)
+## `docs/historico/` — arquivo histórico (consulta sob demanda, não canônico)
 
-Arquivamento de propostas/kickoff v0 **superseded** pela Fase 1 (`src/`, DEC-030), preservadas via `git log` (caminho antigo preservado no histórico). **Não recriar nos caminhos antigos; não promover estados.**
+> **Arquivado logicamente (Opção A, Pareto 80/20).** Não ler por padrão; consultar apenas para rastreabilidade/auditoria. Não é fonte de verdade vigente; não promover status por inferência. Ver `docs/historico/README.md`.
+
+Arquivamento de propostas/kickoff v0 **superseded** pela Fase 1 (`src/`, DEC-030), preservadas via `git log` (caminho antigo preservado no histórico). **Não recriar nos caminhos antigos; não promover estados.** Movimentação/remoção física somente com gate explícito.
 
 | Arquivo | Conteúdo (breve) | Status |
 |---|---|---|

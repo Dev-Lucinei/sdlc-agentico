@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-06"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-06 — Contrato Operacional D5 (event_id estável)
 
 > **Guardrail (obrigatório):** Registro documental Classe B, `condicional`. **Não promove status** a `approved/accepted/completed`. **Não altera contrato/código/gates. Não infere DEC/ADR.** Execução ≠ completed ≠ approved.

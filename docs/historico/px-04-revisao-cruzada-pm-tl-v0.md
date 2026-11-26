@@ -7,6 +7,8 @@ status: "condicional"
 classe_autonomia: "B"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-04 — Revisão Cruzada PM/TL (especificabilidade D4, BLK-R2-02)
 
 > **Guardrail (obrigatório):** Este artefato consolida a revisão cruzada PM/TL da PX-04 (D4/BLK-R2-02). **Não autoriza** implementação de D4. **Não infere** DEC Classe C. **Não promove** status a `approved/accepted/completed`. Execução ≠ completed ≠ approved. A direção técnica aditiva mencionada na R3 (`tasks.idempotency_key TEXT NULL + UNIQUE parcial WHERE NOT NULL`) permanece **não autorizada** até: definição PO consolidada/revisada, DEC Classe C formal, migração aditiva/backward-compatible, compatibilidade verificada, R5 atendido e `make audit-g2` verde no baseline.

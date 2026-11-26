@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-11"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-11 — LAC-D11-ENFORCEMENT e padrão de evidência condicional
 
 > **Guardrail (obrigatório):** Registro documental Classe B, `condicional`. **Não declara enforcement externo existente.** Proposta condicional, **sem promoção a política vigente**. **Não edita canônicos sensíveis.** Não promove status a `approved/accepted/completed`. Execução ≠ completed ≠ approved.

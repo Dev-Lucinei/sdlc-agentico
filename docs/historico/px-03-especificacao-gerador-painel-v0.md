@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-03"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-03 — Especificação do gerador determinístico do painel (D3, LAC-D3-GERADOR)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. Esta PX especifica; não implementa o gerador. Tornar o gerador gate obrigatório/política de CI é **Classe C**.

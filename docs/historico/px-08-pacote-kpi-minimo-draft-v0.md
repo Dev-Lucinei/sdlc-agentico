@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-08"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-08 — Pacote mínimo de KPIs (DRAFT PRÉ-C, D7, GATE-D7-KPI)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **DRAFT PRÉ-C — NÃO APROVA KPIs.** **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. KPIs permanecem **não aprovados** até DEC Classe C explícita. Nenhum target é aprovado neste artefato.

@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "CR-010-C"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # CR-010-C — Avaliação comparativa de ferramenta de tracking (DRAFT PRÉ-C)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **DRAFT PRÉ-C — NÃO ADOTA FERRAMENTA — NÃO MUDA SoT.** **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. `docs/` permanece a **fonte de verdade (SoT)** de tracking enquanto não houver DEC Classe C explícita em contrário. Qualquer adoção externa, se decidida, deve ser espelho aditivo — **nunca SoT externo imediato**.

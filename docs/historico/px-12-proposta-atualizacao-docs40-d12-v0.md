@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-12"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-12 — Proposta de atualização do docs/40 (D12, GATE-D12-RATIFICACAO)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. **Esta PX é PROPOSTA: não aplica alteração ao canônico `docs/40-operacao-raci-repo-v0.md`.** Ratificação canônica final condicionada à confirmação explícita do Mantenedor quando exigida pela política local de autonomia; até lá, `decidido_com_ressalva`/condicional.

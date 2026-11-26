@@ -9,6 +9,8 @@ px: "PX-04"
 decision_ref: "D4 (R3, decidido_com_ressalva); BLK-R2-02"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 > **Guardrail (obrigatório):** Este artefato define semântica de valor (PO) para destravar a especificação de D4. **Não declara** `approved/accepted/completed`. **Não autoriza** implementação de D4. **Não infere** DEC Classe C. Execução ≠ completed ≠ approved. A direção técnica aditiva mencionada na R3 (`tasks.idempotency_key TEXT NULL + UNIQUE parcial WHERE NOT NULL`) permanece **não autorizada** até: definição PO (este artefato, sujeito a revisão), DEC Classe C formal, migração aditiva/backward-compatible, compatibilidade e verificação R5/`audit-g2` verde.
 
 ## 1) Definição textual curta

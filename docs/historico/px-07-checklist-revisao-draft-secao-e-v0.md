@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-07"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-07 — Checklist de revisão cruzada do DRAFT §e (D6/D9, LAC-D9-NUMERACAO)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. Este checklist apoia revisão; não promove o DRAFT a ADR aceito.

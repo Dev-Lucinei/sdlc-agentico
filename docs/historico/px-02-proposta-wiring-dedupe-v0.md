@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-02"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-02 — Proposta de wiring de dedupe (D2, BLK-R2-01)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. **Não autoriza implementação de wiring**: esta PX é spec/proposta, sem código. Se a implementação tocar contrato/política aprovada, escalar para Classe C antes de qualquer mudança.

@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-10"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-10 — LAC-D10-CONTINGENCIA (suplência/contingência Mantenedor)
 
 > **Guardrail (obrigatório):** Registro factual de lacuna, Classe B, `condicional`. **Não formaliza contingência. Não inventa contato/suplente/cadência.** Não promove status a `approved/accepted/completed`. Execução ≠ completed ≠ approved.

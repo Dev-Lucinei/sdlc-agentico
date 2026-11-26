@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-09"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-09 — Pacote mínimo E4 (DRAFT PRÉ-C, D8, GATE-D8-E4)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **DRAFT PRÉ-C — NÃO APROVA E4.** **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. **E4 não aprovado** (DEC-030). Aceite de valor é exclusivo do PO por decisão Classe C explícita.

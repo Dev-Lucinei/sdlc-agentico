@@ -7,6 +7,8 @@ status: "condicional"
 classe_autonomia: "B"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # Ata R3 — Consenso Interativo D1-D12 (LAC-IDEMP-03/05)
 
 > **Guardrail (obrigatório):** Este artefato registra consenso/execução documental da rodada R3 sob aval delegado explícito registrado no protocolo R3 D1-D12. **Não promove** status a `approved/accepted/completed`. **Não infere** decisão Classe C canônica além do que já foi registrado sob aval delegado. D12 e quaisquer itens com ratificação canônica final condicionada ao Mantenedor permanecem condicionados à ratificação explícita do Mantenedor humano quando exigida; até lá, tratar como `decidido_com_ressalva`/condicional, nunca como Classe C canônica concluída. Execução ≠ completed ≠ approved. `[LACUNA]`: as matrizes/JSON/schema R3 existiam no contexto da sessão; este arquivo é o registro documental persistido; referências a sessões são rastreabilidade operacional, não substituem DEC Classe C.

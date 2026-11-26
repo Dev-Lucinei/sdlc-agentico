@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-05"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-05 — Pacote de decisão D4 + LAC-IDEMP-02 (DRAFT PRÉ-C)
 
 > **Guardrail (obrigatório):** Artefato documental Classe B, `condicional`. **DRAFT PRÉ-C — NÃO É DEC — NÃO AUTORIZA IMPLEMENTAÇÃO.** **Não promove status** a `approved/accepted/completed`. **Não infere decisão Classe C.** Execução ≠ completed ≠ approved. A direção aditiva `tasks.idempotency_key TEXT NULL + UNIQUE parcial WHERE NOT NULL` **NÃO está autorizada** até DEC Classe C explícita. Dedupe em app rejeitada como direção canônica (ver §3.3).

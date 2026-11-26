@@ -8,6 +8,8 @@ classe_autonomia: "B"
 px: "PX-01"
 ---
 
+> **HISTÓRICO/ARQUIVADO — consulta sob demanda.** Não é fonte de verdade vigente; preservado para rastreabilidade. Estado atual: ver `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`, `AGENTS.md`.
+
 # PX-01 — Ressalva D1/D2 e BLK-R2-01 (LAC-IDEMP-03/05)
 
 > **Guardrail (obrigatório):** Este artefato é registro documental Classe B, `condicional`. **Não promove status** a `approved/accepted/completed`. **Sem claim de dedupe em produção/consumo/leitura sem wiring aprovado. Sem promoção E4/KPIs/G3/approved.** Execução ≠ completed ≠ approved. Não edita canônicos sensíveis, JSON derivado, `pyproject.toml`, gates/thresholds; não cria DEC.
