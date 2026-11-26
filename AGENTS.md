@@ -2,7 +2,7 @@
 
 Repo de **documentação canônica** do projeto SDLC Agêntico (baseline v0 **publicada**, DEC-024) **+ implementação da Fase 1 (Python 3.12) concluída**. Tratá-lo como fonte documental permanente do projeto: manter índice e artefatos consistentes, não tratar como descartável.
 
-> **Última atualização:** 2026-11-25 — PROD-01a..05 concluídos e aceite de valor PO aprovado (DEC-044); 400 testes, 88,61% cobertura, `make audit-g2` exit 0; MCP com 7 tools ativas; gerador `tools/generate_painel_status.py` implementado (LAC-D3-GERADOR fechada); lacunas stale `gerador_*_ausente` removidas do JSON derivado.
+> **Última atualização:** 2026-11-26 — autonomia operacional A/B/C anti-microconfirmação reforçada no AGENTS; arquivamento lógico `docs/historico/` (Opção A) aplicado; estado pós-DEC-044 preservado (400 testes, 88,61%, MCP 7 tools).
 
 ## O que este repo É (e o que não é)
 - **Documentação canônica + implementação da Fase 1 concluída e PROD-01a..05 aprovados.** A Fase 1 (F-ÚNICO-1) está `done` (execução): stack Python 3.12 (DEC-018). Aceite de valor PROD-01a..05 **aprovado pelo PO em DEC-044 (2026-11-25, Classe C)**. Suíte atual (medição em master, pós-DEC-044): **400 testes passando, cobertura 88,61%**, `make audit-g2` exit 0 (evidência: `b03a185`). Threshold `fail_under` lido de `pyproject.toml` (valor vigente: 80, ratificado DEC-036). Histórico de commits: `git log`. Aceite de valor é ato exclusivo do PO — **execuções nunca são `approved` por inferência**; E1–E3 aprovados em DEC-030 (2026-11-18, Classe C); PROD-01a..05 aprovados em DEC-044 (2026-11-25, Classe C); E4 e demais artefatos seguem **não aprovados**.
@@ -30,6 +30,12 @@ Repo de **documentação canônica** do projeto SDLC Agêntico (baseline v0 **pu
 - PROIBIDO: assumir board/issue tracker externo existente — `docs/` é a trilha vigente (DEC-006(vi)); adoção de ferramenta externa (GitHub Issues/Projects) para escala pende de decisão Classe C (CR-010-C, DEC-027). Anti-pattern: citar "issue #123" ou abrir item em GitHub Projects como fonte de tracking sem DEC Classe C. Recuperação: rastrear somente em `docs/`, registrar a necessidade/lacuna e submeter a adoção a decisão Classe C antes de usá-la.
 - OBRIGATÓRIO: todo status de execução documentado referencia artefato/evidência — sem evidência, não há `done`. Anti-pattern: marcar `done` no resumo/índice sem caminho de artefato, hash, commit ou output de gate. Recuperação: anexar a evidência faltante (caminho/URI/hash/commit) ou reclassificar o status para `partial`/`blocked` com bloqueios e próxima ação explícitos.
 - OBRIGATÓRIO: conflito entre documentos deste repo ⇒ registrar como `[LACUNA]` e escalar — não há fonte executável para desempate; nunca "resolver" silenciosamente. Anti-pattern: eleger um dos documentos divergentes como "certo" e editar o outro para "ficar consistente" sem decisão registrada. Recuperação: manter ambos intactos, registrar `[LACUNA]` citando os dois lados e escalar ao Mantenedor (Classe C) para desempate.
+
+## Autonomia operacional (A/B/C) — anti-microconfirmação
+- **A (autônoma, sem confirmação):** leitura, busca, inventário, análise, artefatos `/tmp/opencode/`, lint/test/audit read-only, delegação, consultas externas em domínios autorizados. **Executar.**
+- **B (autônoma com evidência):** edição reversível explícita de baixo risco, correções factuais, commits locais triviais quando solicitados (sem push). **Executar, validar, reportar diff/evidência.**
+- **C (gate humano):** promoção `approved/accepted/completed`, DEC/ADR Classe C, edição de append-only/selado, push, destrutivo irreversível, movimentação/remoção com risco de rastreabilidade, ambiguidade com impacto semântico. **Parar com opções, impacto, rollback e evidência.**
+- **PROIBIDO** pedir confirmação para passo A/B. Em dúvida, classificar pela classe mais restritiva e registrar `[LACUNA]`/`[PREMISSA]`.
 
 ## Convenções
 - Idioma: **PT-BR** em todos os docs. Manter front matter `title/date/project/source/status` nos artefatos numerados; atualizar `status` honestamente (`condicional`/`partial`/`done` conforme realidade, nunca `approved` sem aceite).
