@@ -1,268 +1,66 @@
 ---
-title: "Painel Gerencial Consolidado — SDLC Agêntico (baseline v0)"
-date: "2026-11-18"
+title: "Painel Gerencial Consolidado — SDLC Agêntico (kernel)"
+date: "2026-11-26"
 project: "sdlc-agentico"
 source: "orchestrator (agregação)"
 status: "vigente"
-last_reviewed: "2026-11-18"
+last_reviewed: "2026-11-26"
 ---
 
-> **O que é:** painel canônico vigente — fonte única de telemetria volátil (DEC-029); documento `vigente` no índice (`docs/README.md`; ratificado pelo Mantenedor 2026-11-19 — DEC-036), não superseded. **O que NÃO é:** aceite de valor nem promoção de status — execução ≠ completed ≠ approved; telemetria não aprova entregas. **Quem promove/muda:** Mantenedor/PO, Classe C, via .agents/DECISIONS.md.
+> **O que é:** painel canônico vigente — fonte única de telemetria volátil (DEC-029; ratificado DEC-036). **O que NÃO é:** aceite de valor/promoção de status — execução ≠ completed ≠ approved. **Quem muda:** Mantenedor/PO, Classe C, via `.agents/DECISIONS.md`.
 
-# Painel Gerencial — Delegação Concluída (SDLC Agêntico, baseline v0 “do zero”)
-**Projeto:** reinício limpo (artefatos/estados anteriores **não** são baseline operacional). **Modo:** orquestrador como *dispatcher + agregador* (sem implementação). **Regra de valor:** **“Execução concluída” (técnica) ≠ “Valor entregue/aceito (pendente de aceite do PO)”**.
+# Painel Gerencial (kernel)
 
-## 0) Status dinâmico (telemetria volátil) — fonte única (DEC-029, 2026-11-18)
+## 0) Status dinâmico (telemetria volátil) — fonte única (DEC-029)
 
-> **Regra de SoT (DEC-029):** este painel é a **única fonte** de telemetria volátil (capacidade, alocação, cadência efetiva). Demais canônicos (`docs/20`, `docs/archive/historico/21-cronograma-raci-riscos-v0.md`, `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`, `docs/archive/legacy/10-produto-visao-v0.md` etc.) **não** carregam valores voláteis de capacidade; apontam para esta seção. Valores aqui mudam sem change control de conteúdo — apenas atualizar esta seção (e o arquivo machine-readable `.agents/schemas/painel-status.json`, derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)) com data e referência DEC/PREMISSA.
+> **Regra SoT:** esta seção é a **única fonte** de telemetria volátil. Demais canônicos não carregam valores voláteis; apontam para cá. Atualizar esta seção + `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/`; ver `derivation_note` no JSON; regenerar a cada DEC) com data e referência DEC/PREMISSA.
 
-| Telemetria volátil | Valor vigente (2026-11-18) | Fonte / status |
+| Telemetria volátil | Valor vigente | Fonte / status |
 |---|---|---|
-| Capacidade do Mantenedor único para o projeto | **~4–8 h/semana** (≈0,5–1 dia útil/semana; projeto paralelo à atividade principal) | **[PREMISSA-P10]**, DEC-027 (2026-11-17, Classe B) — **CONFIRMADA pelo Mantenedor em DEC-032 (2026-11-18, Classe C)**; cadência sob demanda, sem SLA |
-| Capacidade histórica/depreciada | 40h/sem (8h/dia × 5d) — premissa full-time do MVP de 1 semana (grill 2026-11-16) | **[PREMISSA-P7]** (DEC-014) — **DEPRECIADA/HISTÓRICA** (DEC-029, 2026-11-18); não usar para novos compromissos; divergência P7 × P10 registrada em DEC-027, não silenciada |
-| Alocação | Mantenedor único (Lucinei); sem equipe; bus factor = 1 (R10) | DEC-006(iv), DEC-027 |
-| Cadência / SLA | Sob demanda, **sem SLA formal**; revisão RACI/checkpoints semanal (P8, mantida) | DEC-006(v), DEC-014 [P8] |
-| Buffer de estimativa | PERT+30% — `E = ((O + 4×M + P)/6) × 1.3`; não prometer prazo sem buffer | DEC-014/DEC-027 |
-| Orçamento monetário | Zero (sem custo externo) | DEC-014 [PREMISSA-P7] (parte vigente da P7) |
-| Tracking / ferramenta | `docs/` como trilha (vigente); adoção de ferramenta externa para escala (GitHub Issues/Projects) pendente de Classe C (CR-010-C) | DEC-006(vi), DEC-027 |
-| Governança | **Escalonada (DEC-029):** para mantenedor único, change control formal simplificado — decisões Classe C continuam humanas e registradas em `.agents/DECISIONS.md`; sem cerimônia adicional de aprovação para mudanças documentais Classe B | DEC-029 |
-
-**Nota (DEC-030, 2026-11-18, Classe C):** aceite de valor **E1–E3 APROVADO** pelo Mantenedor/PO (Lucinei) em sessão OpenCode 2026-11-18 (pergunta interativa, "Aprovar E1–E3 (Classe C)"; `decision_id` `01M7P3NFTDNKR760KBBBHE8PSV`; `human_interaction_ref` registrado em DEC-030). Aplicável **somente a E1–E3**; E4 fora do escopo e não aprovado; KPIs não instrumentáveis (lacuna mantida); visão/MVP-como-um-todo e demais artefatos não promovidos.
-
-**Nota (DEC-032, 2026-11-18, Classe C):** kickoff formal da **Fase 2 (F-ÚNICO-2, Evolução)**; [PREMISSA-P10] **CONFIRMADA** (~4–8h/sem, sem SLA); gates G-F2-1..4 propostos; **E4/G3/piloto/CR-009-C/CR-010-C bloqueados** até nova decisão Classe C.
-
-**Nota (DEC-032, 2026-11-18, Classe C) — progresso:** fatia técnica F2.0–F2.5/F2.7 executada e verde em 2026-11-18 (100 testes, cobertura 79,02%; `make audit-g2` exit 0; `make audit` exit 0); **sem promoção de status** — execuções permanecem `done`; nada `completed`/`approved` por inferência.
-
-**Nota (DEC-034, 2026-11-18, Classe C):** piloto manual mínimo **DESBLOQUEADO** pelo Mantenedor (sessão OpenCode 2026-11-18, pergunta interativa — resposta 'Desbloquear via Classe C'). Escopo exclusivo: tarefa real pequena e rastreável, com registro manual de tempo de revisão, retrabalho e aceite (git + log de decisões + painel); sem ferramenta/processo novo. Execução: nesta sessão (resolução dos gaps 2.1–2.4 da crítica). **E4/G3/CR-009-C/CR-010-C permanecem bloqueados.**
-
-**Nota (DEC-035, 2026-11-18, Classe C):** piloto manual mínimo **ACEITO** pelo Mantenedor (sessão OpenCode 2026-11-18). Registro: ~21:24–22:35, demanda 'resolver gaps 2.1–2.4', 104 testes/audit 0, retrabalho 1 iteração, commits 92a17ec/17f8297/7193647. Aceite NÃO promove E4/KPIs. Proposta mínima de KPIs (tempo de revisão, retrabalho, taxa de aceite, lead time) enviada para Classe C da próxima sessão — **nada implementado**.
-
-**Nota (DEC-033, 2026-11-18, Classe C):** Mantenedor decidiu (sessão OpenCode 2026-11-18, pergunta interativa) **dedupe ATÔMICO por `idempotency_key`** (Opção A: índice UNIQUE parcial `WHERE idempotency_key IS NOT NULL` + `insert_event` com `INSERT ... ON CONFLICT DO NOTHING`; retorno `event_id` + `deduplicated: bool`) — superseded apenas para eventos com key (adenda ADR-003); implementação CONCLUÍDA em `3f6a1ce` (2026-11-18; 100 testes, cobertura 79,02%; `make audit` exit 0); **LAC-IDEMP-02..05 permanecem** (schema `tasks`, `list_events` NULL, derivação de key/exceção engolida — ver DEC-033 §e).
-
-**Nota (DEC-037, 2026-11-19, Classe C):** reorganização do SoT de agente para `.agents/` (padrão de mercado; Opção A — `git mv` de `docs/archive/legacy/DECISIONS.md`→`.agents/DECISIONS.md`, `docs/decisions/`→`docs/archive/decisions/`, `docs/schemas/`→`.agents/schemas/`, `docs/examples/`→`.agents/examples/`; stubs redirecionantes não-canônicos em `docs/`; `docs/archive/historico/**` e corpos append-only intocados). **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-038, 2026-11-23, Classe C):** ratificação explícita do lote MEM v2 (destravamento com guardrails R1–R9). Autorizada execução B e, sob guardrails explícitos, D2/D4/LAC-IDEMP-02..05, E4 mínimo e KPIs mínimos; WIP=1, `make audit-g2` verde, `fail_under` lido de `pyproject.toml`, sem alteração de contrato canônico incompatível, sem fusão silenciosa, sem backfill destrutivo. **Não aprova:** E4 aceite de valor, KPIs targets, promoção de status, G3 verde, SoT externo, LangGraph, CI externo. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-039, 2026-11-23, Classe C):** ratificação formal da aprovação operacional Classe C e contrato da CLI (DEC-HUM-01). Autorização humana estritamente operacional para continuidade técnica (`blocked -> completed` ou `blocked -> ready`); **NÃO aprova valor do produto** (`approved` permanece ato exclusivo do PO); contrato do Check 7 formalizado; idempotência context-aware com exit 13 em conflito. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-040, 2026-11-24, Classe C):** kickoff formal da fase PROD-01a (Servidor MCP Local Read-Only). Autorizada implementação do servidor MCP stdio (JSON-RPC 2.0) expondo 4 ferramentas read-only (`sdlc_get_task_status`, `sdlc_list_tasks`, `sdlc_audit_task`, `sdlc_get_metrics`), separação estrita de streams e handoff HITL alinhado a DEC-039. Escopo mutável (`run_task`) bloqueado até threat model aprovado. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-041, 2026-11-24, Classe C):** kickoff autorizado das fases PROD-02 (Skill Agêntica `sdlc-operator`) e PROD-05 (Hardening: config de clientes MCP e seção MCP em `docs/50`), após conclusão técnica de PROD-01a (`5f7146d`). PROD-03 aguarda resolução de lacunas/DEC; PROD-04 permanece bloqueada sem threat model. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-042, 2026-11-24, Classe C):** kickoff autorizado da fase PROD-03 (Ingestão em Lote: schema `sdlc.ingest.plan.v1`, `src/ingest.py`, CLI `ingest-plan` e tool MCP `sdlc_ingest_plan`, limite 500 tasks, `conflict` explícito sem fusão silenciosa). PROD-04 permanece bloqueada sem threat model. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-043, 2026-11-24, Classe C):** Threat Model STRIDE aprovado e kickoff autorizado de PROD-04 (`sdlc_run_task` restrita a `executor="local"`, `db_path` `.db` sem `..`, `approve-task` CLI-only, HITL DEC-039 obrigatório em Classe C) + paridade read-only `sdlc_replay_task`. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Nota (DEC-044, 2026-11-25, Classe C):** Aceite de valor PO **PROD-01a, PROD-02, PROD-03, PROD-04, PROD-05** aprovado explicitamente pelo Mantenedor/PO (Lucinei) em sessão Antigravity 2026-11-24/25 (`/plan aprovado...inicie a implementação`). Gate final: `make audit-g2` exit 0 — 379 testes, 88,61% cobertura, mypy 39 arquivos ok. 7 tools MCP ativas. E4, KPIs, G3, CR-009-C e CR-010-C **explicitamente fora do escopo** (mantidos como lacuna). Gerador `tools/generate_painel_status.py` implementado (Classe B, condicional; LAC-D3-GERADOR fechada funcionalmente; tornar gate obrigatório = Classe C futura). **Aceite de valor PO: PROD-01a..05 `accepted` (DEC-044, Classe C, decided_by: Lucinei).**
-
-**Nota (DEC-045, 2026-11-25, Classe C):** Decisões T0 aprovadas pelo Mantenedor (Lucinei) para a spec `.kiro/specs/sdlc-architecture-hardening/`: **A1** (manter shim raiz `sdlc_cli/` documentado/testado + configurar `src/` no `pyproject.toml`), **B1** (ler `fail_under` do `pyproject.toml` via `tomllib` em `src/quality_gates.py`), **C1** (incluir `"schema_version": "1.0"` nas respostas das 7 tools MCP na Wave 2). Wave 1 autorizada. **Sem promoção de status** — execução ≠ completed ≠ approved.
-
-**Como atualizar este status:** o Mantenedor (ou sessão delegada com evidência) edita apenas esta tabela e o arquivo machine-readable `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/` (ver `derivation_note` no próprio JSON; regenerar a cada DEC)), registra `DEC-*` quando couber e atualiza `last_reviewed` no front matter. Nenhuma outra seção/canônico deve ser editado para refletir capacidade.
+| Capacidade do Mantenedor | **~4–8 h/semana** (projeto paralelo), sob demanda, **sem SLA** | [PREMISSA-P10] confirmada (DEC-027/DEC-032, Classe C) |
+| Capacidade histórica | 40h/sem full-time | [PREMISSA-P7] **DEPRECIADA/HISTÓRICA** (DEC-029); não usar para novos compromissos |
+| Alocação | Mantenedor único (Lucinei); bus factor = 1 (R10) | DEC-006(iv), DEC-027 |
+| Buffer de estimativa | PERT+30% | DEC-014/DEC-027 |
+| Orçamento monetário | Zero | DEC-014 |
+| Tracking | `docs/` vigente; ferramenta externa para escala pendente | DEC-006(vi), DEC-027, CR-010-C |
+| Governança | Escalonada (DEC-029): Classe C humana e registrada; Classe B sem cerimônia adicional | DEC-029 |
 
 ## 1) Semáforo consolidado
+
 | Dimensão | Status | Leitura |
 |---|---|---|
-| **Definição de Produto (PO)** | 🟡 **Condicional / parcial** | Visão, MVP (MoSCoW+WSJF), backlog E1–E3, semântica de estados e KPIs materializados (DEC-019); **aceite de valor E1–E3 APROVADO (DEC-030, 2026-11-18, Classe C — decided_by Lucinei)**; KPIs instrumentáveis pendentes (lacuna mantida); E4 fora do escopo e não aprovado; documento/visão como um todo permanecem `partial/condicional` (não promovidos). |
-| **Governança/Plano (PM)** | 🟡 **Condicional / parcial** | Roadmap reconciliado publicado (`docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`); RACI materializado e vigente; cadência sob demanda (DEC-006(v)); tracking = `docs/` (DEC-006(vi)); **D-V0-02 RESOLVIDO para a escala atual (DEC-027, 2026-11-17)** — capacidade ~4–8h/sem ([PREMISSA-P10]); fonte única de telemetria volátil = §0 deste painel (DEC-029); recomendação GitHub Issues/Projects para escala pendente de decisão Classe C (CR-010-C). |
-| **Arquitetura/Técnico (TL)** | 🟢 **Consolidado** | ADR-001…ADR-008 `accepted` (DEC-020); contrato v1.0.0 adotado (DEC-021); gates G0–G1 funcionais com evidência (65 testes, 75,00% cobertura medida 2026-11-17 — DEC-028; DEC-024 citava 74,84%; thresholds absolutos cobertura ≥50%, 0 erros críticos — DEC-018/DEC-022). |
-| **Baseline v0 reconciliado** | 🟢 **Publicada** | 6/6 critérios de §8.3 PASS (DEC-024, 2026-11-17); contratos/rastreabilidade/dependências críticas sem bloqueio não mitigado. |
-| **Execução de implementação** | 🟡 **Em andamento (F-ÚNICO-2)** | F-ÚNICO-1 concluída (persistência SQLite, validador de contrato, segredos, máquina de estados); **aceite de valor E1–E3 APROVADO (docs/archive/legacy/10-produto-visao-v0.md §0.2; DEC-028 → DEC-030, 2026-11-18, Classe C — decided_by Lucinei)**; E4 fora do escopo e não aprovado; F-ÚNICO-2 (Evolução) em andamento — **kickoff formal DEC-032 (2026-11-18, Classe C)**: reconciliação de `docs/archive/historico/41-agentstate-esquema-v0.md` e `docs/archive/historico/45-grafo-langgraph-classe-c-v0.md` para contrato v1.0.0 **CONCLUÍDA** (DEC-025, 2026-11-17, Classe B); **fatia técnica Classe B executada e verde (2026-11-18): 100 testes, cobertura 79,02%, `make audit-g2` exit 0 (`make audit` exit 0; `make lint` exit 0)** — F2.2-téc (`persistence.py`: WAL, `busy_timeout=5000`, `foreign_keys=ON`, `verify_chain()` → `ChainVerificationResult`, `backup_to`/`restore_backup` com validate), F2.3-téc (`src/observability.py`: `JSONFormatter`, correlation_id via contextvar, `Metrics` in-memory), F2.5-téc (8 aliases de `quality_gates.py` removidos; mypy overrides ≥ `disallow_incomplete_defs`/`no_implicit_optional`/`warn_unused_ignores`/`strict_equality` para observability/persistence/contract_validator), F2.7-téc (DRAFT ADR `docs/archive/adr/core/DRAFT-criterio-completed-e-dod-g2-g3.md` proposto, marcado draft); pendências reais da Fase 2: LAC-IDEMP-01 **resolvida-por-decisão (DEC-033, 2026-11-18, Classe C — dedupe atômico; implementação CONCLUÍDA (3f6a1ce))**, LAC-IDEMP-02..05 permanecem (schema de `tasks`, `list_events` NULL, derivação de key/exceção engolida), KPIs não instrumentáveis, critério operacional de `completed` (DRAFT proposto — promoção = Classe C), E4 bloqueado, G3 não declarado. |
+| Produto (PO) | 🟡 condicional/parcial | E1–E3 aceite de valor **aprovado** (DEC-030, Classe C). E4/KPIs/visão-como-um-todo não aprovados. |
+| Governança (PM) | 🟡 condicional/parcial | Baseline publicada (DEC-024); telemetria em §0 (DEC-029); D-V0-02 resolvido para escala atual (DEC-027). |
+| Arquitetura (TL) | 🟢 consolidado | ADR-001..008 accepted (DEC-020); contrato v1.0.0 adotado (DEC-021); gates G0–G1 funcionais. |
+| Baseline v0 | 🟢 publicada | 6/6 critérios (DEC-024). |
+| Execução | 🟡 em andamento (F-ÚNICO-2) | PROD-01a..05 aceite PO aprovado (DEC-044, Classe C). E4/KPIs/G3/CR-009-C/CR-010-C pendentes ou bloqueados conforme DECs. |
 
-> **Nota — critérios para 🟢 (verde) por dimensão** (definidos em 2026-11-16, GAP 12): um semáforo só pode ser promovido a 🟢 quando **todos** os critérios da dimensão forem atendidos com evidência verificável; hoje nenhum está 🟢 (baseline v0 não consolidada).
-> - **Definição de Produto:** visão/MVP/estados/KPIs aprovados pelo PO (Classe C, valor) + AC Given/When/Then completos nos designs (docs/archive/historico/ (docs/41 a docs/45)) + KPIs instrumentáveis.
-> - **Governança/Plano:** roadmap reconciliado publicado (`docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md` promovido de proposta a baseline) + RACI materializado e vigente + cadência confirmada + tracking ativo com fatia MVP em `ready`.
-> - **Arquitetura/Técnico:** ADRs aprovados (status `accepted`, Classe C) + contratos validados (D-V0-05) + gates funcionais (G0–G1) com evidência e thresholds lidos do projeto-alvo.
-> - **Baseline v0 reconciliado:** todos os 6 critérios de §8.3 atendidos (6/6 PASS), incluindo contratos/rastreabilidade e dependências críticas sem bloqueio não mitigado.
-> - **Execução de implementação:** F-ÚNICO-1 desbloqueada (D-V0-01 resolvido) + primeiro incremento com evidência e status semáforo + decisões de aceite do PO registradas.
+## 2) Estado atual verificável (evidência)
 
-## 2) Delegações e evidências (subagentes)
+- **Gates:** `make audit-g2` exit 0; `make lint` PASS; `python3 tools/generate_painel_status.py --check` PASS.
+- **Suíte:** 437 testes passando, cobertura 89,03% (≥ `fail_under=80` de `pyproject.toml`) — evidência execução 2026-11-26.
+- **MCP:** 7 tools ativas (status, list, audit, metrics, ingest, run_task, replay_task).
+- **Kernel ativo:** `AGENTS.md`, `docs/README.md`, `docs/00-painel-gerencial-consolidado.md`, `.agents/DECISIONS.md`, `.agents/schemas/`.
+- **Archive sob demanda:** `docs/archive/historico/`, `docs/archive/legacy/`, `docs/archive/adr/`, `docs/archive/decisions/`, `archive/kiro-specs/`.
 
-| Papel / Agente | Sessão | Status (resumo) | Status machine-readable | Classe | Principais resultados | Lacunas/bloqueios-chave |
-|---|---|---|---|---|---|---|
-| **gerente-produto (PO)** | `ses_e292deeacffeDISULhsnAjsxBi` | **partial** | `condicional` (decisão B) | B | Visão/problema/personas; MVP Must M1–M3 (contrato, estados, aceite PO) + Should/Could/Won’t; backlog E1–E4 com AC (Given/When/Then) e DoR; semântica `done/blocked/partial` vs operacional `completed` vs valor `pending/approved/rejected`; KPIs e mecanismo de feedback/aceite | Skill PO não encontrada no caminho esperado; stack/repo, stakeholders/capacidade, métricas baseline, IDs/storage de rastreabilidade, critério operacional de `completed` `[LACUNA]` |
-| **gerente-projeto (PM)** | `ses_e292deea9ffecJ3wI1b7obkWGp` | **partial** | `condicional` (decisão B) | B | Roadmap F0–F2 e marcos; RACI detalhado; cadência/semáforo e change control; riscos R1–R7 e premissas P1–P5; baseline documental canônico, tracking, DoR/DoD de processo; plano I1–I2 com PERT `((O+4M+P)/6)*1.3`; critério de “baseline v0 pronto” | Capacidade, prazo, orçamento, repositório-alvo, cadência/ferramenta de tracking; skill/políticas de apoio não acessíveis `[LACUNA]` |
-| **tech-lead (TL)** | `ses_e292deea6ffeFHtGus1wUTHx1E` | **done** (execução da proposta) | `condicional` (decisão B) | B | Arquitetura alvo (dispatcher+agregador, SoT/event-log, idempotência, observabilidade, segurança); envelopes/contratos versionados e mapeamento de estados; ADRs iniciais A–G (propostos, sem numeração canônica atribuída); gates incrementais G0–G3 e DoD técnico; plano F0–F5 com início de baixo risco (F0/F1 documentais) | Stack/infra/repo/CI/gates/restrições; skills/padrões compartilhados ausentes; numeração/registry ADR canônico; thresholds (ex.: cobertura) dependem do `pyproject.toml` do projeto-alvo `[LACUNA]` |
-| **tech-lead (TL) — design t1–t5** | `ses_e1b39eadeffe8Sy8W3qE2LqMjE` | **done** (execução da proposta) | `condicional` (decisão B) | B | Canônicos de design `41`–`45` (AgentState; gates↔Makefile; prompts Design/Arquitetura; loop Coding-TDD-QA; grafo LangGraph com Human Review); índice README atualizado (11 canônicos) | Tooling inexistente (D-V0-01/04/05/06); revisão PO/PM = 5× `concordo_com_ressalvas`; nenhum `approved` |
-| **gerente-produto (PO) — revisão t1–t5** | `ses_e1b33e791ffeK0gwIR9QY7Y7z5` | **done** (revisão read-only) | `condicional` | B | Veredito valor: 5× `concordo_com_ressalvas`; lacunas: handoff PR→aceite PO inexistente; AC Given/When/Then ausentes; KPIs não instrumentáveis; `human_review` confluindo Classe C × aceite de valor | Classe C/D-V0-03 pendentes; **no-go para aceite/implementação agora** |
-| **gerente-projeto (PM) — revisão t1–t5** | `ses_e1b33ce99ffeY8KntTdaUm53Tw` | **partial** (revisão read-only; decisão aberta) | `condicional` | B | Veredito governança: 5× `concordo_com_ressalvas`; riscos R1–R5 (implementar sem baseline; exit 6 ausente na tabela de t2 — corrigido nesta revisão; painel defasado; roadmap divergente; skeleton interpretável como código) | CR de inclusão dos 41–45 não registrado; revisar após reconciliação v0 |
-| **gerente-produto (PO) — triagem da auditoria externa** | `ses_e1ad78ca9ffesbmAXDIBkFzH06` | **partial** (triagem read-only) | `condicional` | B | Diagnósticos convergentes com TL/PM; achado: `docs/40` ausente do painel (corrigido neste adendo); auditoria externa não salva; "85%" não verificável | Classe C bloqueada (D-V0-01/02/03/04/06, LICENSE, evidence/); audit não canonizada |
-| **gerente-projeto (PM) — triagem da auditoria externa** | `ses_e1ad6c58dffezJLrOmTT03kwFT` | **done** (triagem read-only) | `condicional` | B | Fila de CRs consolidada (41–45, LICENSE, evidence/, stack/CI, tracking, segredos); riscos "audit-driven drift"; A10 recusada; A11 invalidada | CRs não registrados (decisão do Mantenedor); D-V0-* abertas |
-| **gerente-projeto (PM) — consolidação 2026-11-16** | `ses_e1a3dd54affe26KOYYQvZPZK8X` | **done** | `vigente` (DECISIONS.md+ata 46 criados) | B | DECISIONS.md (DEC-001…008) e ata de kickoff; kickoff D-V0-01/02 registrado; propagação pendente executada no change set seguinte | Nenhuma decisão Classe C tomada pelo agente; propagação em 00/README/40 |
-| **tech-lead (TL) — consolidação 2026-11-16** | `ses_e1a3d959affeS0TBcZQTPUE5h1` | **done** | `condicional` | B | `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md` (roadmap único) e `docs/48` (Contrato v1.0.0-PROPOSTA, JSON validado) | F-ÚNICO-1 bloqueada (D-V0-01 adiada; R8); D-V0-05 pendente |
-| **code-implementer — consolidação 2026-11-16 (riscos)** | `ses_e1a3d67c8ffeAqOzmzvFl6YnK3` | **done** | `done` | B | R8–R11 + premissa P6 em docs/20 | — |
-| **tech-lead (TL) — triagem da auditoria externa** | `ses_e1ad6964fffe8v3bO19Igf5F03` | **done** (triagem read-only) | `condicional` | B | Falhas objetivas: `implementation_plan.md` inexistente; cópia de normativos criaria drift; JSON §8 válido (2/2); classificação "tudo Classe C" da auditoria corrigida | Decisões Classe C pendentes; nada executado |
+## 3) Decisões e limites (resumo)
 
-**Conformidade de delegação:** todos emitiram **Resumo do Subagente** e JSON machine-readable. Decisões/artefatos são **reversíveis (Classe B)**; nenhuma promoção a aceite/aprovação irreversível foi (nem deve ser) executada.
+- **Aceites de valor aprovados (Classe C):** E1–E3 (DEC-030); PROD-01a..05 (DEC-044). **Não aprovados:** E4, KPIs targets, G3, visão/MVP-como-um-todo, promoção por inferência.
+- **Decisões recentes:** DEC-045 hardening arquitetural A1/B1/C1 (Classe C, vigente).
+- **Bloqueios/gates humanos:** promoção `approved/accepted/completed`, novas DECs/ADRs Classe C, push, destrutivo irreversível, ambiguidade semântica.
 
-## 3) Convergências (alinhamento entre PO, PM e TL)
-- **Papel do orquestrador:** dispatcher + agregador, sem implementação de domínio; execução por subagentes especializados.
-- **Núcleo do MVP:** contrato canônico de resumo + validação, **semântica explícita de estados** e **aceite de valor pelo PO** com evidência (PO M1–M3 / TL contratos+estados / PM fundação contratual).
-- **Rastreabilidade ponta a ponta:** demanda/delegação → execução → evidência/artefato → decisão/aceite; SoT, eventos/auditoria e idempotência como diretrizes (TL) apoiadas por backlog/DoR/DoD e evidência (PM/PO).
-- **Semântica de estados (compatível):** `done/blocked/partial` = execução do subagente (com evidência/regras); `completed` = operacional/OPS (quando aplicável) ≠ `approved` (valor aceito pelo PO, com evidência e decisão explícita). `[LACUNA]` critério operacional exato de `completed` no sistema-alvo.
-- **Governança e qualidade:** DoR/DoD verificáveis, gates incrementais (“no new errors” sobre baseline), change control, RACI/cadência e registro de riscos/lacunas.
-- **Lacunas transversais comuns:** stack/repositório-alvo, capacidade/stakeholders, métricas baseline, mecanismo/ferramenta de tracking e storage/rastreabilidade, convenções/padrões canônicos no ambiente.
+## 4) Lacunas operacionais (ativas)
 
-### 3.1) Matriz Consolidada RACI (Produto + Operação)
-
-Fontes: `docs/archive/legacy/20-governanca-pm-plano-baseline-v0.md` §2 (RACI de produto) e `docs/archive/legacy/40-operacao-raci-repo-v0.md` (RACI de operação do repositório). As duas matrizes são **complementares, não duplicadas**: a do `20-*` cobre papéis de valor/entrega do produto; a do `40` cobre operações documentais do repositório. A matriz abaixo unifica os papéis e indica sobreposição/complementaridade, além da evidência requerida para aprovação Classe C por decisão.
-
-| Papel | Produto (`docs/20` §2) | Operação (`docs/40`) | Sobreposição / Complementaridade | Evidência requerida para aprovação Classe C |
-|---|---|---|---|---|
-| **PO (gerente-produto)** | R/A de valor, aceite, KPIs de valor/fluxo/conformidade, AC Given/When/Then | C (edição de canônicos de produto) | Complementar: valor vs. operação documental | Aceite explícito do PO (D-V0-03) com evidência; KPIs instrumentáveis |
-| **PM (gerente-projeto)** | R de governança, roadmap, riscos, DoR/DoD, change control, cadência | R (edição de canônicos de governança), A de operação do repo | Complementar: planejamento vs. operação documental | Roadmap reconciliado publicado; RACI materializado; tracking ativo |
-| **TL (tech-lead)** | R/C de arquitetura, contratos, gates, ADRs, DoD técnico | C (edição de canônicos técnicos) | Complementar: arquitetura vs. operação documental | ADRs aprovados (status `accepted`, Classe C); contratos validados (D-V0-05); gates G0–G1 com evidência |
-| **Mantenedor (Lucinei)** | A de decisões Classe C (sponsor) | A (operação do repo; validação Classe C) | Sobreposição: único aprovador Classe C em ambas as matrizes | Decisão humana explícita registrada em `.agents/DECISIONS.md` (DEC-*) |
-| **Orquestrador (dispatcher+agregador)** | C/R de agregação de evidências | C (índice/README) | Complementar: agregação vs. índice | Resumo do Subagente + JSON machine-readable por delegação |
-| **Subagentes especializados (PO/PM/TL subagentes)** | C (execução de domínio) | R (edição de canônicos sob change control) | Complementar: execução vs. operação | Evidência verificável referenciada; status honesto (`done`/`partial`/`blocked`) |
-
-**Regra.** Nenhuma decisão Classe C é inferida de execução (`done`/`partial`/`blocked`); a aprovação permanece explícita e registrada em `.agents/DECISIONS.md`. A matriz consolidada não substitui as matrizes-fonte; em caso de divergência, `docs/20` §2 e `docs/40` prevalecem e a divergência é registrada como `[LACUNA]`.
-
-## 4) Pontos a reconciliar (conflitos/gaps antes do baseline v0)
-
-| Tema | PO | PM | TL | Ação de reconciliação recomendada |
-|---|---|---|---|---|
-| **Fases/roadmap** | Foco MVP M1–M3 e backlog E1–E4 | F0 Fundação → F1 MVP → F2 Evolução (I1–I2) | F0–F5 (contratos/validação → núcleo → gates → piloto → evolução) | Unificar em **roadmap único** (ex.: F0 fundação contratual+F0/F1 técnico documental → F1 MVP controlado → F2 evolução) com marcos e dependências comuns. |
-| **Contrato/envelope e campos** | Campos de resumo e Decision/Acceptance de valor | Rastreabilidade item↔decisão↔evidência, estados de tracking | `schema_name/schema_version`, `envelope_id/idempotency_key`, correlação, eventos, JSON machine-readable | Definir **contrato canônico v1.0.0** único (resumo + envelope + mapeamento de estados + correlação) e versionamento semântico. |
-| **Definição de `completed`** | `[LACUNA]` critério operacional exato | Estados `todo→ready→in_progress→done→accepted/rejected` no tracking | `completed` (OPS) distinto de `done/approved` | Fixar taxonomia operacional canônica e mapeamento com estados de execução/valor. |
-| **Governança documental/ADRs** | Decisões registradas/rastreáveis | Baseline canônico em `docs/*` `[PREMISSA]` | Convenção `docs/archive/adr/core/ADR-<NNN>-...`, **sem número atribuído** | Criar **índice/registry canônico** (docs, ADRs, contratos, backlog) e decidir convenção/numeração. |
-| **Gates e métricas** | KPIs de valor/fluxo/conformidade (metas iniciais) | Gate de prontidão baseline v0 e status semáforo | Gates G0–G3, DoD técnico, “no new errors” (thresholds lidos do alvo) | Consolidar política única de qualidade/evidência (técnica + valor) com baselines mensuráveis quando contexto existir. |
-| **Cadência/capacidade** | Aceite/feedback do PO (SLA `[LACUNA]`) | `[PREMISSA]` quinzenal, buffer PERT 30% | Aprovações humanas Classe C / SLAs `[LACUNA]` | Confirmar capacidade, cadência e SLAs de decisão/aceite. |
-
-## 5) Decisões pendentes (requerem validação/aprovação; não executadas)
-
-> **Nota de reconciliação (2026-11-16, GAP 13):** D-V0-03/04/05/06 foram **aprovados e materializados em 2026-11-16 (Classe C)** — DEC-009…DEC-012/DEC-015/DEC-016 — sem promoção indevida a `approved`/`completed` dos artefatos de valor; D-V0-01 **RESOLVIDO em 2026-11-17 (DEC-018, Opção B — stack mínima Python 3.12 + pytest + ruff + mypy, sem CI externo; thresholds absolutos cobertura ≥50%, 0 erros críticos; F-ÚNICO-1 desbloqueada)**; D-V0-02 **RESOLVIDO para a escala atual em 2026-11-17 (DEC-027, Classe B — capacidade estimada ~4–8h/sem [PREMISSA-P10]; tracking = `docs/` vigente (DEC-006(vi)); recomendação GitHub Issues/Projects para escala pendente de decisão Classe C, CR-010-C)**. **DEC-030 (2026-11-18, Classe C): aceite de valor E1–E3 APROVADO** — decided_by Lucinei (Mantenedor, PO) em sessão OpenCode 2026-11-18 (pergunta interativa, "Aprovar E1–E3 (Classe C)"; `decision_id` `01M7P3NFTDNKR760KBBBHE8PSV`). Aplicável **somente a E1–E3**; E4 fora do escopo e não aprovado; KPIs não instrumentáveis (lacuna mantida); visão/MVP-como-um-todo não promovidos. A coluna "Status atual" reflete a realidade pós-consolidação; "Decisão de referência" aponta para o log canônico `.agents/DECISIONS.md`.
-
-| ID | Decisão pendente | Tipo | Dono(s) recomendado(s) | Status atual | Decisão de referência | Observação |
-|---|---|---|---|---|---|---|
-| D-V0-01 | Validar contexto: stack, repositório-alvo, infra/CI/gates, restrições | Insumo (bloqueante de detalhe técnico) | PM, TL, PO (+ Operador/Sponsor) | **RESOLVIDO** (Classe C, 2026-11-17) | DEC-018 | Stack mínima definida (Opção B): Python 3.12 + pytest + ruff + mypy, sem CI externo; pyproject.toml real com thresholds absolutos (cobertura ≥50%, 0 erros críticos); F-ÚNICO-1 concluída. Repo-alvo = este repo (DEC-006(ii)); CI = nenhuma por ora (DEC-006(iii)); LangGraph permanece condicional (CR-009-C). R8 mitigado. |
-| D-V0-02 | Confirmar stakeholders, RACI operacional, capacidade, prazo/orçamento e cadência | Governança | PM, Sponsor/Operador, PO, TL | **RESOLVIDO para a escala atual** (Classe B, 2026-11-17) | DEC-006(iv)-(vi), DEC-027 | Stakeholders = Mantenedor único (Lucinei); cadência = sob demanda, sem SLA; tracking = `docs/` (DEC-006(vi) vigente); capacidade estimada **~4–8h/sem** ([PREMISSA-P10], **CONFIRMADA pelo Mantenedor em DEC-032**, 2026-11-18, Classe C; fonte única = §0 "Status dinâmico" — DEC-029); buffer PERT+30% mantido. Recomendação de GitHub Issues/Projects para escala pendente de decisão Classe C (CR-010-C). Não bloqueante para F-ÚNICO-2. |
-| D-V0-03 | **Aceite do PO** sobre visão, escopo MVP (M1–M3), semântica de estados e metas/KPIs iniciais | **Valor (Classe C no efeito de aceite)** | PO (A/R), PM/TL (C) | **APROVADO E MATERIALIZADO** (Classe C, 2026-11-17); aceite de valor dos incrementos **E1–E3 APROVADO por DEC-030** (2026-11-18, Classe C) | DEC-009, DEC-015, DEC-019, DEC-028, DEC-030 | Visão/MVP/estados/KPIs materializados (`docs/archive/legacy/10-produto-visao-v0.md`); **E1–E3 `approved` (DEC-030)**; E4 fora do escopo e não aprovado; KPIs não instrumentáveis (lacuna mantida); visão/MVP-como-um-todo não promovidos. |
-| D-V0-04 | Aprovar **baseline técnica e ADRs iniciais** (A–G) e convenção/numeração canônica de ADRs | **Arquitetura/governança técnica (Classe C)** | TL propõe; aprovação humana/arquitetura | **APROVADO E MATERIALIZADO** (Classe C, 2026-11-17) | DEC-010, DEC-016, DEC-020 | ADR-001…ADR-008 promovidos para `accepted`; convenção `docs/archive/adr/core/ADR-<NNN>-<slug>.md` confirmada. |
-| D-V0-05 | Consolidar **contrato canônico v1.0.0** (resumo, envelope, estados, correlação, `schema_version`) e taxonomia operacional (`completed`/tracking) | Contrato (reversível B; adoção pode exigir aprovação) | TL + PO + PM | **APROVADO E MATERIALIZADO** (Classe C, 2026-11-17) | DEC-011, DEC-021 | Contrato v1.0.0 adotado (`docs/48`); validador `.agents/schemas/contract-v1.0.0.schema.json`; migração aditiva `0.1.0-draft → 1.0.0`. |
-| D-V0-06 | Definir política unificada de gates/evidência e thresholds (ex.: cobertura) **lidos do projeto-alvo** quando aplicável | Qualidade | TL, PM, PO | **APROVADO E MATERIALIZADO** (Classe C, 2026-11-17) | DEC-012, DEC-022 | Makefile/pyproject.toml com thresholds absolutos (cobertura ≥50%, 0 erros críticos); parametrizados para projetos-alvo futuros. |
-
-## 6) Riscos consolidados (topo) e mitigação
-
-| Risco | Origem | P×I (ref.) | Mitigação | Dono |
-|---|---|---|---|---|
-| Ambiguidade contratual/semântica (estados, `done/completed/approved`, resumo) | PO/PM/TL | M×A (Alto) | Contrato único v1.0.0 + validação + glossário; proibir inferência de aceite | TL, PO, PM |
-| Rastreabilidade/evidência insuficiente | PM/TL | M×A (Alto) | SoT + correlação/IDs + evidência obrigatória no DoD/gates; trilha auditável | PM, TL |
-| Capacidade/prazo/cadência indefinidos | PM | A×A (Crítico) | Kickoff para fechar lacunas; planejamento rolling-wave; não prometer sem buffer | PM, Sponsor |
-| Gates/qualidade ignorados ou sem baseline | PM/TL | M×A (Alto) | Gates incrementais G0→G1, baseline “no new errors”, evidência mínima por fase | TL |
-| Gargalo ou indefinição no aceite de valor (PO) | PO | M×M | Pacote mínimo de evidência + critérios Given/When/Then + SLA/cadência de decisão | PO, PM |
-| Promoção indevida de decisões Classe C / mudanças sensíveis | TL/Políticas | M×A | Exigir aprovação humana explícita; registrar `aguardando_aprovacao`/`no_go` quando aplicável | TL, Orquestrador, PO |
-| Lacunas de ambiente/skills/padrões no contexto atual | Todos | M×M | Registrar `[LACUNA]`, validar fontes canônicas ao retomar execução, reconciliar padrões | PM, TL |
-
-## 7) Próximos passos recomendados (ordem, condicionados à retomada de execução/delegação)
-
-> **Legenda de status (GAP 15):** `[x]` concluído · `[~]` em progresso · `[ ]` pendente/bloqueado. Coluna "Evidência" aponta para o artefato de referência verificável.
-
-| # | Status | Ação | Dono(s) | Dependência | Evidência |
-|---|---|---|---|---|---|
-| 1 | `[x]` concluído | **Kickoff de contexto (D-V0-01, D-V0-02):** kickoff concluído (ata `docs/archive/historico/46-ata-kickoff-d-v0-01-02-v0.md`); D-V0-01 **RESOLVIDO** (DEC-018, 2026-11-17); D-V0-02 **RESOLVIDO para a escala atual** (DEC-027, 2026-11-17 — capacidade ~4–8h/sem, `docs/` vigente; escala pendente Classe C, CR-010-C; telemetria volátil centralizada em §0 — DEC-029) | PM (R), Sponsor/Operador, PO, TL | — | `docs/archive/historico/46-ata-kickoff-d-v0-01-02-v0.md` + `.agents/DECISIONS.md` (DEC-006/DEC-018/DEC-027) |
-| 2 | `[x]` concluído | **Reconciliação do baseline v0 (D-V0-05):** MU-0.3 concluída; propostas `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`/`docs/48` emitidas; reconciliação 41/45 **CONCLUÍDA** (DEC-025, 2026-11-17); kickoff formal da Fase 2 registrado (DEC-032, 2026-11-18) | TL, PO, PM (orquestrador agrega) | 1 (insumos) | `docs/archive/historico/47-*`, `docs/48-*`, adendo §8.4 do painel; DEC-025; DEC-032 |
-| 3 | `[x]` concluída | **Decisões de validação (D-V0-03, D-V0-04, D-V0-06):** DEC-009…DEC-012 aprovados e materializados (Classe C, 2026-11-16) | PO; TL; PM | 2 | `.agents/DECISIONS.md` (DEC-009…DEC-012/DEC-015/DEC-016) |
-| 4 | `[x]` concluída | **Consolidar baseline v0 operacional:** baseline documental canônico publicado, tracking ativo (`docs/`), fatia MVP (E1–E3) marcada `ready` (DoR), baseline de gates ("no new errors") definida | PM, TL, PO | 2, 3 | Critérios de "baseline v0 pronto" (20-* §6): 6/6 PASS (DEC-024) |
-| 5 | `[x]` concluída | **F-ÚNICO-1 — MVP Controlado concluída:** implementação (SQLite, validador de contrato, segredos, máquina de estados, 65 testes, 74,84% cobertura) com gates G0→G1 verdes; F-ÚNICO-2 (Evolução) iniciada | TL + especialistas; PO (aceite); PM (governança) | 4 | DEC-018…DEC-023; DEC-024 |
-
-## 8) Estado da agregação (machine-readable)
-Estado machine-readable: ver `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/`; regenerado em 2026-11-18 após `3f6a1ce` e após `DEC-034` e `DEC-035`). Atualizar este arquivo a cada mudança de estado do painel.
-
-## 8.1) Adendo de agregação (2026-11-16) — design t1–t5 e revisões
-- Artefatos de design `docs/archive/historico/41-agentstate-esquema-v0.md`–`docs/archive/historico/45-grafo-langgraph-classe-c-v0.md` criados pelo `tech-lead` (`ses_e1b39eadeffe8Sy8W3qE2LqMjE`) como **proposta documental condicional** (classe B; nenhum `approved`; stack LangGraph não aprovada — D-V0-01; gates/thresholds — D-V0-06). AgentState, gates↔Makefile (com `exit_code` 0/1/2/3/4/5/6/10/130/≥64), prompts Design/Arquitetura (Architecture Agent = veto, nunca aprova valor), loop Coding-TDD-QA e grafo LangGraph com `human_review` como único escritor de `approved` (fail-closed no threshold de cobertura, parametrizado, nunca hardcoded).
-- Revisão read-only do `gerente-produto` (`ses_e1b33e791ffeK0gwIR9QY7Y7z5`) e do `gerente-projeto` (`ses_e1b33ce99ffeY8KntTdaUm53Tw`): **5× `concordo_com_ressalvas` cada**; recomendação agregada = **submeter 41–45 ao pacote de reconciliação do baseline v0 como proposta condicional; no-go para implementação e para aceite do PO (D-V0-03) agora**; bloqueio §8 mantido até D-V0-01/04/05/06 e reconciliação formal.
-- Correção aplicada neste adendo: tabela `exit_code → AgentState` do `docs/42` ganhou a linha `exit_code 6` (gate de cobertura em `pr_generation`, fail-closed), fechando a divergência t2×t5 apontada pelo PM.
-- **Divergência registrada (não resolvida silenciosamente):** roadmap F0–F2/I1–I2 (PM) × F0–F5 (TL, referenciado por F1–F4 nos canônicos de design) × M1–M3/E1–E4 (PO); `schema_version 0.1.0-draft` (designs) × contrato v1.0.0 proposto (D-V0-05); CR de inclusão dos canônicos 41–45 ainda não registrado (change control `20-*` §5) — ambos permanecem `[LACUNA]` aguardando reconciliação/decisão do Mantenedor.
-- Regra "checar os três" (README ↔ numerados ↔ painel) restaurada por este adendo (índice e painel agora sincronizados quanto a 41–45).
-
-## 8.2) Adendo — Triagem da auditoria técnica externa (Antigravity, 2026-11-16)
-- **Fonte:** relatório externo read-only (gerado por Antigravity, versão 2026-11-16), **não salvo neste repo**, sem metodologia nem amostra declarada; tratado como **insumo não canônico** — nunca como gate, autorização ou base para `ready`/`approved`.
-- **Verificações objetivas (filesystem/leitura de 2026-11-16):** `LICENSE` ausente; `implementation_plan.md` inexistente; `~/.agents/skills/` inexistente (skill `engineering-manager` já `[LACUNA]` em `docs/30`); `~/.opencode/references/contrato-resumo-subagentes.md` e `autonomia-e-estados.md` **existem** (referência viva; cópia para o repo criaria drift); JSON §8 parseia (2/2); índice e painel citam os canônicos 00–45.
-- **Convergência dos 3 vereditos (PO/PM/TL) — a auditoria NÃO é aprovável como conjunto:** acertos parciais: A1 (sincronia índice↔painel restaurada pelo adendo §8.1; ressalva: painel cobre numerados por descrição/sessão, não por path), A5 (design condicional internamente coerente) e A9 (skill ausente). **Falhas objetivas:** "≈85% de conformidade" sem método/baseline ( **não utilizável** como evidência ou portão); referência a `implementation_plan.md` inexistente e proposta de marcar tarefas `ready` (recusada — violaria DoR); cópia de normativos externos para o repo (drifted copy; manter referência por caminho+sha256); stack cravada (Python 3.11/Poetry/GHA) sem D-V0-01 e sem contexto; `docs/evidence/` como segunda SoT antes de D-V0-05/06 e de decisão explícita (vedada).
-- **Corrigido neste adendo (Classe B):** o painel passa a referenciar explicitamente `docs/archive/legacy/40-operacao-raci-repo-v0.md` (divergência índice↔painel apontada pelo PO); leitura §8.1/§8.2 como registro de auditoria da triagem.
-- **Decisões Classe C que a auditoria NÃO pode tomar (bloqueadas; decisão do Mantenedor humano):** LICENSE; convenção/numeração de ADR (D-V0-04); adoção de contrato canônico in-repo/SoT (D-V0-05); criação de `docs/evidence/` (D-V0-05/06); stack/CI/`pyproject.toml` (D-V0-01); ferramenta de tracking + link no README (D-V0-02); política de segredos como baseline (D-V0-06); aceite do PO sobre visão/MVP/designs (D-V0-03); qualquer promoção de status/`approved`. **Fila de CRs** (inclusão dos 41–45; LICENSE; evidence/; vendoring de referências se decidido; stack/CI; tracking+README; segredos) permanece **não registrada** — submissão via change control (`20-*` §5) é decisão do Mantenedor; nenhum item foi executado.
-- **Regra reafirmada:** sugestão externa ≠ canon; execução ≠ `completed` ≠ `approved`; "no new errors" exige baseline declarada; toda lacuna permanece `[LACUNA]` até decisão.
-
-## 8.3) Adendo — Consolidação do baseline v0 (2026-11-16)
-- **Kickoff D-V0-01/02 concluído** (ata `docs/archive/historico/46-ata-kickoff-d-v0-01-02-v0.md`): D-V0-01 **adiado** (DEC-006(i); LangGraph condicional; implementação não iniciada); repo-alvo = este repo; CI = nenhuma por ora; stakeholders = **Mantenedor único (Lucinei)**; cadência = sob demanda, sem SLA formal; tracking = docs/ (sem ferramenta externa); LICENSE nenhuma por ora (DEC-004); `docs/evidence/` rejeitado (DEC-005); normativos externos por caminho+sha256 (DEC-003); `docs/40` **vigente** (DEC-002).
-- **Log canônico criado:** `.agents/DECISIONS.md` (DEC-001…DEC-008). Tudo sem `approved` além das decisões humanas acima.
-- **Propostas condicional:** `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md` (roadmap único F-ÚNICO-0 Fundação → F-ÚNICO-1 MVP Controlado → F-ÚNICO-2 Evolução; F-ÚNICO-1 bloqueada por DEC-006(i)/R8) e `docs/48` (Contrato v1.0.0-PROPOSTA; migração aditiva de `0.1.0-draft`; `completed`≠`approved`).
-- **Riscos:** `docs/20` atualizado com R8–R11 (estagnação por stack adiada; drift DECISIONS↔change control; bus factor 1; drift 47/48×10/20/30) e premissa P6.
-- **TESTES (do prompt de consolidação):** T1 DECISIONS.md existe com decisões CR-012/001/002B registradas → **PASS**; T2 `docs/40` vigente após decisão Classe C → **PASS**; T3 artefatos 41–45 vinculados a CR/DECISIONS (`Change Control:` blockquote) → **PASS**; T4 critérios de baseline v0 pronto (`20-*` §6) → **FAIL geral (ver tabela abaixo)**; baseline v0 **NÃO** declarada pronta.
-
-| Critério (20-* §6) | Resultado | Evidência |
+| Lacuna | Status | Próxima ação |
 |---|---|---|
-| 1. Documental canônico publicado e reconciliado | **PASS** | 40+46+DECISIONS.md (DEC-001…DEC-024) publicados; 00/10/20/30/45/47/48 reconciliados via DEC-019…DEC-024; ADR-001…ADR-008 `accepted`; contrato v1.0.0 adotado |
-| 2. Contratos e rastreabilidade (`done`≠`accepted`; item↔decisão↔evidência) | **PASS** | D-V0-05 APROVADO E MATERIALIZADO (DEC-021); contrato v1.0.0 adotado (`docs/48`); validador `.agents/schemas/contract-v1.0.0.schema.json`; 65 testes verdes |
-| 3. Processo operacional (RACI materializado/DoR/DoD/change control conhecido) | **PASS** | `docs/40` vigente (DEC-002); fluxo de CRs via `.agents/DECISIONS.md` (DEC-001…DEC-024); D-V0-04 aprovado (DEC-020) |
-| 4. Tracking ativo com fatia MVP em `ready` | **PASS** | `docs/` como trilha (DEC-006(vi)); fatia MVP (E1–E3) definida em `docs/archive/legacy/10-produto-visao-v0.md` e marcada `ready`; F-ÚNICO-1 concluída |
-| 5. Riscos/premissas registrados e explícitos | **PASS** | R1–R12 + P1–P8 em `20-*`/`21-*` (atualizado 2026-11-17); R8 mitigado (D-V0-01 resolvido) |
-| 6. Dependências críticas sem bloqueio não mitigado | **PASS** | D-V0-01 RESOLVIDO (DEC-018); D-V0-03/04/05/06 APROVADOS (DEC-019…DEC-022); DEC-007 FECHADO (DEC-023); D-V0-02 RESOLVIDO para a escala atual (DEC-027, 2026-11-17) — não bloqueante |
+| E4 / KPIs instrumentáveis / G3 / CR-009-C / CR-010-C | abertas/bloqueadas | decisão Classe C / planejamento quando aplicável |
+| `docs/00` enxugado (este arquivo) | resolvida nesta passada | manter apenas telemetria + estado verificável |
+| Consolidação corpos DEC em log compacto | resolvida nesta passada | ver `docs/archive/decisions/LOG-COMPACTO-DEC-001-045.md`; tooling compatível |
 
-- **Reconciliação de roadmap:** DIV-1 (M1–M3 ↔ F0–F2 ↔ F0–F5) fundida em `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md` (proposta); DIV-2 (`schema_version`) tratada em `docs/48` (proposta); DIV-3/DIV-4/DIV-6 resolvidos (ata/log existem; exit_code 6; índice 40–45 já sincronizado).
-- **O que NÃO mudou:** nada foi para `approved`; baseline permanece salvo decisão humana; D-V0-03/04/05/06 abertas (D-V0-01 adiada por decisão humana).
+## 5) Estado machine-readable
 
-## 8.4) Adendo — Reconciliação MU-0.3 concluída (2026-11-16)
+Estado derivado: `.agents/schemas/painel-status.json` (derivado de `.agents/DECISIONS.md` + `docs/archive/decisions/`; regenerar a cada DEC; `--check` para drift). Última referência de decisão: **DEC-045**.
 
-- **Escopo executado (F-ÚNICO-0/MU-0.2+MU-0.3):** propagação documental e registro de pautas Classe C. Arquivos editados neste change set:
-  - `docs/archive/legacy/20-governanca-pm-plano-baseline-v0.md` — bloco §0 (mapeamento F0–F2 → F-ÚNICO-0/1/2); `[PREMISSA-P1]` marcada como substituída por DEC-006(v); cadência "sob demanda, sem SLA" registrada; normativos externos por caminho+sha256 completo; `docs/evidence/` rejeitado (DEC-005); status honesto `partial/condicional`.
-  - `docs/archive/legacy/40-operacao-raci-repo-v0.md` — front matter `vigente` (DEC-002) + linha de evidência adicionada; matriz RACI inalterada.
-  - `docs/README.md` — índice atualizado (entradas 46/47/48/DECISIONS; contagem `00–48` + DECISIONS + 46; data 2026-11-16); DIV-6 fechado.
-  - `docs/00-painel-gerencial-consolidado.md` — §8 (subagents tech-lead/gerente-produto reconciliação; lacunas_consolidadas atualizadas; proxima_acao; este adendo §8.4).
-  - `.agents/DECISIONS.md` — DEC-009…DEC-013 adicionados (pautas D-V0-03/04/05/06 + registro MU-0.3); tabela-resumo e "Propagação pendente" atualizados.
-- **Não editados (já reconciliados):** `docs/10`, `docs/30`, `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`, `docs/48` (reconciliação prévia mantida).
-- **Não criados:** `docs/evidence/` (DEC-005); nenhuma promoção a `approved`/`completed`. ADR-001…ADR-007 criados (status proposed); Makefile/pyproject.toml criados (parametrizados, fail-closed); thresholds reais pendentes de D-V0-06.
-- **Evidências (verificáveis):**
-  - Normativos externos pinados (DEC-003): `contrato-resumo-subagentes.md` sha256 `163e0aad7654d0a60930e90388afa9b9474ee727f119e94a62337d8321442a60`; `autonomia-e-estados.md` sha256 `776af494ee702cf4d3db8837f2b1c0c23450844f9b54e376a052d7adbc42c78a` (verificado via `sha256sum` em 2026-11-16).
-  - `git status` (pré-commit): mudanças em `docs/10`, `docs/20`, `docs/30`, `docs/40`, `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`, `docs/48` + novas em `docs/00`, `docs/README.md`, `.agents/DECISIONS.md`.
-  - Nenhuma promoção a `approved`/`completed`: status permanece `condicional`/`partial` em todos os canônicos (exceto DEC-001…DEC-006 vigentes e `docs/40` vigente por DEC-002).
-- **Bloqueios mantidos (Classe C):** nenhum bloqueio técnico não mitigado. D-V0-01 **RESOLVIDO** (DEC-018); D-V0-03/04/05/06 **APROVADOS E MATERIALIZADOS** (DEC-019…DEC-022); DEC-007 **FECHADO** (DEC-023); baseline v0 **PUBLICADA** (DEC-024); F-ÚNICO-1 concluída; F-ÚNICO-2 iniciada. D-V0-02 **RESOLVIDO para a escala atual** (DEC-027, 2026-11-17 — capacidade ~4–8h/sem [PREMISSA-P10]; tracking = `docs/` vigente; escala pendente de decisão Classe C, CR-010-C).
-- **Próxima ação recomendada:** Mantenedor despachar DEC-009+ (Classe C) e decidir publicação do baseline (DEC-008/CR-013); nada implementar até lá.
+## 6) Histórico
 
-## 8.5) Adendo — Propostas do trio (2026-11-16) — classificação binária
-
-- Propostas de decisão emitidas pelos 3 gestores (PO/PM/TL) na sessão atual, reconciliadas pelo `gerente-projeto` em modo documental (sem código; sem promoção a `approved`/`completed`; sem criação de `docs/evidence/`; sem numeração de ADRs). Critério de classificação: **[RESOLVIDO-PROPOSTA]** quando há consenso condicional de substância entre os gestores e pauta despachável; **[BLOQUEIO-CRITICO]** quando a pauta permanece bloqueada por lacuna/decisão humana não resolvida.
-- Tabela de classificação (detalhe em `.agents/DECISIONS.md` — Adendo "Propostas do trio (2026-11-16)"):
-
-| Pauta | Decisão Recomendada | Classificação |
-|---|---|---|
-| DEC-009 (D-V0-03 — aceite PO visão/MVP/estados/KPIs) | Sim | [RESOLVIDO-PROPOSTA] |
-| DEC-010 (D-V0-04 — baseline técnica + ADRs A–G + convenção sem números) | Sim | [RESOLVIDO-PROPOSTA] |
-| DEC-011 (D-V0-05 — contrato canônico v1.0.0) | Sim | [RESOLVIDO-PROPOSTA] |
-| DEC-012 (D-V0-06 — política unificada de gates/evidência/thresholds) | Sim | [RESOLVIDO-PROPOSTA] |
-| D-V0-01 implementação (stack/repo/infra/CI) | — (adiado) | [BLOQUEIO-CRITICO] |
-| Publicação do baseline canônico v0 (CR-013-publicação) | — | [BLOQUEIO-CRITICO] |
-
-- Riscos/premissas: R8 (M×A Alto, mitigação ativa), R10/R11 (mitigados); modo documental F-ÚNICO-1 (sem código até gatilho de implementação); buffer PERT+30% mantido; cadência sob demanda sem SLA (DEC-006(v)).
-- Próximas ações: (1) despachar DEC-009…DEC-012 para o Mantenedor (Classe C) — Dono: gerente-projeto — Prazo: sob demanda; (2) manter F-ÚNICO-1 em modo documental (sem código) até resolução de D-V0-01 — Dono: tech-lead/gerente-produto — Prazo: sob demanda; (3) registrar gatilho de implementação quando D-V0-01 for decidido — Dono: gerente-projeto — Prazo: sob demanda.
-- Nada promovido a `approved`/`completed`; baseline permanece não publicado; nenhuma evidência em `docs/evidence/`; ADR-001…ADR-007 criados (status proposed); Makefile/pyproject.toml criados (parametrizados, fail-closed); thresholds reais pendentes de D-V0-06.
-
-**Conclusão do orquestrador:** baseline v0 **publicada** (DEC-024, 2026-11-17) — 6/6 critérios §8.3 PASS. F-ÚNICO-1 concluída (implementação: SQLite, validador de contrato, segredos, máquina de estados, 65 testes, 75,00% cobertura medida 2026-11-17 — DEC-028; DEC-024 citava 74,84%); F-ÚNICO-2 (Evolução) iniciada. D-V0-01 resolvido (DEC-018); D-V0-03/04/05/06 aprovados e materializados (DEC-019…DEC-022); DEC-007 fechado (DEC-023); ADR-001…ADR-008 `accepted`; contrato v1.0.0 adotado; thresholds absolutos cobertura ≥50%, 0 erros críticos. `no_go_flags: []`. **DEC-030 (2026-11-18, Classe C): aceite de valor E1–E3 APROVADO** — decided_by Lucinei (Mantenedor, PO) em sessão OpenCode 2026-11-18 (pergunta interativa, "Aprovar E1–E3 (Classe C)"; `decision_id` `01M7P3NFTDNKR760KBBBHE8PSV`; `human_interaction_ref` registrado em DEC-030). Aceite aplicável **somente a E1–E3**; **E4 fora do escopo e NÃO aprovado**; KPIs não instrumentáveis (lacuna mantida); visão/MVP-como-um-todo e demais artefatos não promovidos; semântica done≠completed≠approved preservada. D-V0-02 resolvido para a escala atual (DEC-027); adoção de tracking para escala pendente de Classe C (CR-010-C). **DEC-029 (2026-11-18):** SoT reestruturada — fusão `docs/10`+`docs/11` → `docs/archive/legacy/10-produto-visao-v0.md`; telemetria volátil centralizada em §0 deste painel; [PREMISSA-P7] (40h/sem) depreciada/histórica; governança escalonada para mantenedor único (Classe C continua humana); fachada human-friendly `docs/archive/legacy/ONBOARDING.md` (não canônico).
-
-## 8.6) Adendo — Reconciliação F-ÚNICO-2 para contrato v1.0.0 (2026-11-17)
-
-- **Escopo executado (DEC-025, Classe B; reconciliação documental):** `docs/archive/historico/41-agentstate-esquema-v0.md`, `docs/archive/historico/45-grafo-langgraph-classe-c-v0.md` e, complementarmente, `docs/archive/historico/44-loop-feedback-coding-tdd-qa-v0.md` (`sdlc.loop.coding_tdd_qa`) — `schema_version` de contrato migrado aditivamente `0.1.0-draft → 1.0.0`; campos existentes preservados (sem remoção/re-tipagem); referência cruzada ao validador `.agents/schemas/contract-v1.0.0.schema.json` adicionada; nota "Schema version 1.0.0 (DEC-021, 2026-11-17)" registrada nos canônicos.
-- **DEC-021 (D-V0-05, Classe C, 2026-11-17):** contrato canônico v1.0.0 adotado (`docs/archive/legacy/48-contrato-canonico-v1-0-0.md`; sufixo `-proposta-` removido do nome por renomeação autorizada em 2026-11-18); migração aditiva; `machine_readable.schema_version` (`"1.0"`) permanece distinto de `schema_version` de contrato (`"1.0.0"`); identificadores de prompt `@0.1.0-draft` (docs/archive/historico/43-prompts-design-arquitetura-v0.md) não são `schema_version` de contrato e permanecem como estão até reconciliação própria.
-- **DIV-2 fechado** (`docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`): `schema_version 0.1.0-draft` (designs) × v1.0.0 — reconciliado por DEC-025; validador materializado. DIV-1 e DIV-6 permanecem conforme registro em `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md`.
-- **Adendos anteriores não editados:** §8.1 (2026-11-16) e §8.3/§8.5 preservados como histórico; este adendo sucede suas menções a DIV-2/`0.1.0-draft`.
-- **Sem promoção:** nenhum artefato de valor promovido a `approved`/`completed` por este change set; baseline permanece sob DEC-024; `approved` exclusivo do PO. Nenhum `docs/evidence/` criado (DEC-005).
-- **Consistência:** índice `docs/README.md` sincronizado no mesmo change set (entradas 41/44/45/48 com `schema_version 1.0.0`; data da última atualização 2026-11-17); `README ↔ numerados ↔ painel` conferidos. Arquivos com alterações não commitadas de **sessão concorrente** (`docs/10`, `docs/11`, `docs/20`, `docs/archive/historico/21-cronograma-raci-riscos-v0.md`, `docs/40`, `.agents/DECISIONS.md` — trilha DEC-026/027/028) **não foram tocados** neste adendo; `docs/00` contém hunks de ambas as sessões (ver diff).
-
-## 8.7) Adendo — Reestruturação SoT e telemetria volátil centralizada (DEC-029, 2026-11-18)
-
-- **Decisão (Classe C, Mantenedor, 2026-11-18 — DEC-029):** reestruturação da fonte de verdade (SoT) e escalonamento progressivo de governança, motivada pela análise do áudio "Governança excessiva no desenvolvimento agêntico" (2026-11-18).
-- **Fusão docs/10+docs/11 → `docs/archive/legacy/10-produto-visao-v0.md`:** `docs/10-produto-po-visao-mvp-baseline-v0.md` e `docs/11-visao-mvp-v0.md` (duplicatas parciais da trilha PO) fundidos em canônico único; visão/personas/proposta de valor (docs/11) preservadas como fonte prioritária em conflitos; escopo MVP/MoSCoW+WSJF, backlog E1–E4, semântica de estados, KPIs, pacote de evidência §0.2 e Decision/Acceptance `pending` (`decision_id` `01M7P3NFTDNKR760KBBBHE8PSV`) mantidos; `docs/10` e `docs/11` removidos (`git rm`). Nenhum status promovido; `approved` permanece exclusivo do PO.
-- **Telemetria volátil centralizada (este painel, §0 "Status dinâmico"):** capacidade (~4–8h/sem, [PREMISSA-P10], DEC-027 — pendente confirmação do Mantenedor), alocação (mantenedor único), cadência sob demanda sem SLA, PERT+30%, orçamento monetário zero e tracking = `docs/` (DEC-006(vi)) passam a ser lidos **exclusivamente** desta seção. `docs/20`, `docs/archive/historico/21-cronograma-raci-riscos-v0.md` e `docs/archive/historico/47-roadmap-unico-fundacao-mvp-evolucao-v0.md` não carregam mais valores voláteis — apontam para §0. [PREMISSA-P7] (40h/sem, DEC-014) marcada como **depreciada/histórica** em todos os canônicos; divergência P7 × P10 preservada (DEC-027).
-- **Governança escalonada:** para mantenedor único, change control formal **simplificado** — decisões Classe C permanecem humanas, explícitas e registradas em `.agents/DECISIONS.md`; mudanças documentais Classe B fluem sem cerimônia adicional; nenhuma Classe C é inferida de execução.
-- **Fachada human-friendly:** `docs/archive/legacy/ONBOARDING.md` criado pelo `gerente-produto` (2026-11-18) como porta de entrada sem jargão; registrado no índice `docs/README.md` como documento de entrada **não canônico**; não altera canônicos nem promove status.
-- **Não removidos:** `docs/30` (arquitetura) e `docs/48` (contrato v1.0.0) — preservados por decisão explícita.
-- **Sem promoção:** nenhum artefato de valor promovido a `approved`/`completed`; nenhum `docs/evidence/` criado (DEC-005); IDs de decisões anteriores (DEC-001…DEC-028) inalterados.
-
-## 8.8) Adendo — Aceite de valor E1–E3 APROVADO (DEC-030, 2026-11-18)
-
-- **Decisão (Classe C, decided_by Lucinei (Mantenedor, PO), 2026-11-18):** aceite de valor dos incrementos MVP **E1–E3 APROVADO** — E1 (contrato canônico v1.0.0 + validador JSON Schema), E2 (máquina de estados `done ⇏ completed ⇏ approved`), E3 (persistência SQLite — SoT + Event Log append-only). Tomada em sessão interativa no OpenCode CLI em 2026-11-18, via pergunta interativa (`question`), resposta **"Aprovar E1–E3 (Classe C)"**.
-- **Identificação da decisão:** `decision_id` `01M7P3NFTDNKR760KBBBHE8PSV` (mantido de DEC-028); `decision_type` `aceite`; `criterio` `Given/When/Then`; `status` `pending → approved`; `decided_by` = Lucinei (Mantenedor, PO); `decided_at` = 2026-11-18; `human_interaction_ref` = "sessão OpenCode 2026-11-18 — decisão explícita do Mantenedor via pergunta interativa (resposta: 'Aprovar E1–E3 (Classe C)')"; registrado em `.agents/DECISIONS.md` como **DEC-030**.
-- **Evidências revistas e aceitas:** 65 testes verdes; cobertura total 75,00% (≥ 50% — DEC-018/DEC-022; drift com 74,84% de DEC-024 preservado); `make audit` verde; commits `e54c083`, `c6b2567`, `71fc6f6`, `f6d74f6`; DEC-021/DEC-022/DEC-024/DEC-026/DEC-028.
-- **Limites explícitos (NÃO aprovado por DEC-030):** **E4** (H4.1, rastreabilidade ponta a ponta/IDs correlacionáveis) fora do escopo — **não aprovado**; **KPIs (KPI-1…KPI-6) não instrumentáveis** — lacuna mantida; **visão/MVP-como-um-todo** e demais canônicos/artefatos **não promovidos**; `approved` aplica-se **somente a E1–E3** como entrega de valor do MVP; semântica `done ≠ completed ≠ approved` preservada fora deste aceite; **F-ÚNICO-2 (Evolução) segue em andamento**; nenhuma ação git (commit) executada neste change set.
-- **Propagação executada (mesmo change set):** `docs/archive/legacy/10-produto-visao-v0.md` §0.2 (Decision/Acceptance → `approved`); `.agents/schemas/painel-status.json` (`aggregation_status`, `decisions_log`, `lacunas_consolidadas`, `decisoes_pendentes`, `proxima_acao_recomendada`); `docs/README.md` (índice + observação de governança); `AGENTS.md` (linha DEC-030); `.agents/DECISIONS.md` (DEC-030 + tabela-resumo + rodapé).
-- **Sem promoção além do decidido:** nenhum outro artefato, KPI, baseline ou visão/MVP-como-um-todo promovido a `approved`/`completed`; nenhum `docs/evidence/` criado (DEC-005); IDs DEC-001…DEC-029 inalterados.
+Adendos históricos 8.1–8.8 e detalhes anteriores foram removidos do kernel ativo para redução de carga; conteúdo preservado em git history e em `docs/archive/historico/` / `docs/archive/legacy/`. Consultar sob demanda; não carregar por padrão.

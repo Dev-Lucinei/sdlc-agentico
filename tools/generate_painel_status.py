@@ -77,9 +77,9 @@ def _parse_decisions_index(text: str) -> list[dict[str, str]]:
 
 def _max_dec_number(decisions_dir: Path) -> int:
     numbers = []
-    for path in decisions_dir.glob("DEC-*.md"):
-        m = re.match(r"DEC-(\d+)", path.name)
-        if m:
+    for path in decisions_dir.glob("*.md"):
+        text = path.name + "\n" + path.read_text(encoding="utf-8", errors="ignore")
+        for m in re.finditer(r"DEC-(\d+)", text):
             numbers.append(int(m.group(1)))
     return max(numbers) if numbers else 0
 
