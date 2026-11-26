@@ -1,6 +1,6 @@
 {
   "derived": true,
-  "derivation_note": "derivado de .agents/DECISIONS.md (índice vigente) e .agents/decisions/ (corpos append-only) — regenerar a cada DEC; não editar manualmente como fonte",
+  "derivation_note": "derivado de .agents/DECISIONS.md (índice) e docs/archive/decisions/ (corpos append-only) — regenerar a cada DEC; não editar manualmente como fonte",
   "aggregation_status": {
     "phase": "F-ÚNICO-2 (Evolução) — PROD-01a..05 concluídos e aceite de valor PO aprovado (DEC-044, 2026-11-25, Classe C); make audit-g2 exit 0 — 400 testes, 88,61% cobertura, mypy 39 arquivos ok; 7 tools MCP ativas; gerador painel-status.py implementado (LAC-D3-GERADOR fechada, DEC-044); sem promoção de status — execução ≠ completed ≠ approved",
     "baseline": "publicada (DEC-024)",

@@ -3,7 +3,7 @@
 
 Derivado de:
   - .agents/DECISIONS.md (índice vigente)
-  - .agents/decisions/DEC-NNN-<slug>.md (corpos append-only)
+  - docs/archive/decisions/DEC-NNN-<slug>.md (corpos, consulta sob demanda)
 
 Saída:
   - .agents/schemas/painel-status.json (JSON derivado, não canônico)
@@ -35,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # Defaults
 _DEFAULT_DECISIONS_MD = REPO_ROOT / ".agents" / "DECISIONS.md"
-_DEFAULT_DECISIONS_DIR = REPO_ROOT / ".agents" / "decisions"
+_DEFAULT_DECISIONS_DIR = REPO_ROOT / "docs" / "archive" / "decisions"
 _DEFAULT_OUT = REPO_ROOT / ".agents" / "schemas" / "painel-status.json"
 
 
@@ -104,7 +104,7 @@ def _build_decisions_log(
     summary = "; ".join(parts)
     # Certifica que DEC-max está mencionado
     if f"DEC-{max_padded}" not in summary:
-        summary += f"; DEC-{max_padded} é o último DEC registrado em .agents/decisions/"
+        summary += f"; DEC-{max_padded} é o último DEC registrado em docs/archive/decisions/"
     return summary
 
 
@@ -118,7 +118,7 @@ def _build_proxima_acao(rows: list[dict[str, str]], max_dec: int) -> str:
             f"{last['titulo']} — {last['status']}. "
         )
     else:
-        base = f"DEC-{max_padded} registrado em .agents/decisions/. "
+        base = f"DEC-{max_padded} registrado em docs/archive/decisions/. "
     return (
         base
         + "Próxima ação: manter consistência entre .agents/DECISIONS.md, "
@@ -201,7 +201,7 @@ def generate(
     generated: dict = {
         "derived": True,
         "derivation_note": (
-            "derivado de .agents/DECISIONS.md (índice vigente) e .agents/decisions/ "
+            "derivado de .agents/DECISIONS.md (índice) e docs/archive/decisions/ "
             "(corpos append-only) — regenerar a cada DEC; não editar manualmente como fonte"
         ),
         # Preserva campos existentes que são definidos manualmente ou semi-estáticos
@@ -305,7 +305,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Gerador determinístico de .agents/schemas/painel-status.json "
-            "a partir de .agents/DECISIONS.md e .agents/decisions/."
+            "a partir de .agents/DECISIONS.md e docs/archive/decisions/."
         )
     )
     parser.add_argument(
@@ -330,7 +330,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--decisions-dir",
         type=Path,
         default=_DEFAULT_DECISIONS_DIR,
-        help="Diretório de corpos DEC (default: .agents/decisions)",
+        help="Diretório de corpos DEC (default: docs/archive/decisions)",
     )
     return parser.parse_args(argv)
 

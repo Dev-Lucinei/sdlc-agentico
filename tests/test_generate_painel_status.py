@@ -22,7 +22,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import generate_painel_status as gps  # noqa: E402
 
 DECISIONS_MD = REPO_ROOT / ".agents" / "DECISIONS.md"
-DECISIONS_DIR = REPO_ROOT / ".agents" / "decisions"
+DECISIONS_DIR = REPO_ROOT / "docs" / "archive" / "decisions"
 PAINEL_JSON = REPO_ROOT / ".agents" / "schemas" / "painel-status.json"
 
 
@@ -117,7 +117,7 @@ def test_max_dec_number_diretorio_vazio(tmp_path: Path) -> None:
 
 def test_max_dec_number_real() -> None:
     if not DECISIONS_DIR.exists():
-        pytest.skip("Diretório .agents/decisions não encontrado")
+        pytest.skip("Diretório docs/archive/decisions não encontrado")
     num = gps._max_dec_number(DECISIONS_DIR)
     assert num >= 1
 
