@@ -20,7 +20,7 @@ Corpos em `.agents/decisions/DEC-NNN-<slug>.md`; arquivo congelado `.agents/deci
 
 LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold. O quê extrair: filtrar status ≠ superseded; toda promoção exige decisão humana Classe C registrada antes do próximo passo. Demais leituras: sob demanda. (~4k tokens)
 
-## Índice (DEC-001…DEC-044)
+## Índice (DEC-001…DEC-045)
 
 | ID | Data | Título | Classe | Status | superseded_by |
 |---|---|---|---|---|---|
