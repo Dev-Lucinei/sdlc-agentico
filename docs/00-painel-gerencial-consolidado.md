@@ -38,7 +38,7 @@ last_reviewed: "2026-11-26"
 ## 2) Estado atual verificável (evidência)
 
 - **Gates:** `make audit-g2` exit 0; `make lint` PASS; `python3 tools/generate_painel_status.py --check` PASS.
-- **Suíte:** 437 testes passando, cobertura 89,03% (≥ `fail_under=80` de `pyproject.toml`) — evidência execução 2026-11-26.
+- **Suíte:** 440 testes passando, cobertura 89,05% (≥ `fail_under=80` de `pyproject.toml`) — evidência execução 2026-11-26.
 - **MCP:** 7 tools ativas (status, list, audit, metrics, ingest, run_task, replay_task).
 - **Kernel ativo:** `AGENTS.md`, `docs/README.md`, `docs/00-painel-gerencial-consolidado.md`, `.agents/DECISIONS.md`, `.agents/schemas/`.
 - **Archive sob demanda:** `docs/archive/historico/`, `docs/archive/legacy/`, `docs/archive/adr/`, `docs/archive/decisions/`, `archive/kiro-specs/`.
