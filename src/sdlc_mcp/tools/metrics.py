@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ...application.metrics import collect_metrics
 from ...persistence import PersistenceDB
-from ...sdlc_cli.metrics import collect_metrics
 from ..security import validate_db_path
 
 

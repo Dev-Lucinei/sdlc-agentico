@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ...sdlc_cli._readonly import ReadOnlyDBError, open_readonly
-from ...sdlc_cli.list_tasks import _list_tasks
+from ...application.list_tasks import list_tasks_service
+from ...application.types import ListTasksRequest
 from ..security import validate_db_path
 
 
@@ -33,31 +33,28 @@ def handle_list_tasks(
                 "error": f"Parametro 'limit' invalido: {exc}",
             }), True
 
-    try:
-        conn = open_readonly(db_path)
-    except (FileNotFoundError, ReadOnlyDBError) as exc:
+    res = list_tasks_service(
+        ListTasksRequest(
+            db_path=db_path, status=status_filter, limit=limit, source="mcp"
+        )
+    )
+    if not res.ok:
+        if res.error_kind in {"file_not_found", "readonly_db"}:
+            return json.dumps({
+                "status": "blocked",
+                "error": f"Nao foi possivel abrir banco em modo leitura: {res.error}",
+            }), True
         return json.dumps({
             "status": "blocked",
-            "error": f"Nao foi possivel abrir banco em modo leitura: {exc}",
+            "error": res.error or "Erro ao listar tarefas",
         }), True
 
-    try:
-        tasks = _list_tasks(conn, status=status_filter, limit=limit)
-        result = {
-            "status": "ok",
-            "count": len(tasks),
-            "tasks": tasks,
-            "read_only": True,
-            "schema_version": "1.0",
-            "filters": {
-                "status": status_filter,
-                "limit": limit,
-            },
-        }
-        return json.dumps(result, ensure_ascii=False), False
-    finally:
-        try:
-            conn.close()
-        except Exception as exc:
-            # best-effort close em caminho read-only
-            _ = exc
+    result = {
+        "status": "ok",
+        "count": res.payload.get("count", 0),
+        "tasks": res.payload.get("tasks", []),
+        "read_only": True,
+        "schema_version": "1.0",
+        "filters": res.payload.get("filters", {"status": status_filter, "limit": limit}),
+    }
+    return json.dumps(result, ensure_ascii=False), False

@@ -3,15 +3,10 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 from typing import Any
 
-from ...sdlc_cli._readonly import (
-    ReadOnlyDBError,
-    get_task,
-    list_events_for_task,
-    open_readonly,
-)
+from ...application.replay import replay_task_service
+from ...application.types import ReplayTaskRequest
 from ..security import validate_db_path
 
 
@@ -32,41 +27,33 @@ def handle_replay_task(
     if db_err is not None or not isinstance(db_path, str):
         return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
-    conn = None
-    try:
-        conn = open_readonly(db_path)
-        task = get_task(conn, task_id)
-        if task is None:
+    res = replay_task_service(
+        ReplayTaskRequest(db_path=db_path, task_id=task_id, source="mcp")
+    )
+    if not res.ok:
+        if res.error_kind == "not_found":
             return json.dumps({
                 "status": "blocked",
                 "error": f"Tarefa nao encontrada: {task_id}",
                 "task_id": task_id,
                 "read_only": True,
             }), True
-
-        events = list_events_for_task(conn, task_id)
-        payload = {
-            "status": "ok",
-            "task_id": task_id,
-            "task_status": task.get("status"),
-            "count": len(events),
-            "events": events,
-            "read_only": True,
-            "schema_version": "1.0",
-            "reexecution": False,
-            "d4_fusion_applied": False,
-        }
-        return json.dumps(payload, ensure_ascii=False, default=str), False
-    except (FileNotFoundError, ReadOnlyDBError, sqlite3.Error) as exc:
         return json.dumps({
             "status": "blocked",
-            "error": f"Erro ao ler trilha de eventos: {exc}",
+            "error": f"Erro ao ler trilha de eventos: {res.error}",
             "task_id": task_id,
             "read_only": True,
         }), True
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception as exc:
-                _ = exc
+
+    payload = {
+        "status": "ok",
+        "task_id": task_id,
+        "task_status": res.payload.get("task_status"),
+        "count": res.payload.get("count", 0),
+        "events": res.payload.get("events", []),
+        "read_only": True,
+        "schema_version": "1.0",
+        "reexecution": False,
+        "d4_fusion_applied": False,
+    }
+    return json.dumps(payload, ensure_ascii=False, default=str), False

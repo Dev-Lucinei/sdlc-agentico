@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ...sdlc_cli._readonly import ReadOnlyDBError, open_readonly
-from ...sdlc_cli.status import get_task
+from ...application.status import get_task_status_service
+from ...application.types import TaskStatusRequest
 from ..security import validate_db_path
 
 
@@ -50,32 +50,29 @@ def handle_get_task_status(
     if db_err is not None or not isinstance(db_path, str):
         return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
-    try:
-        conn = open_readonly(db_path)
-    except (FileNotFoundError, ReadOnlyDBError) as exc:
-        return json.dumps({
-            "status": "blocked",
-            "error": f"Nao foi possivel abrir banco em modo leitura: {exc}",
-        }), True
-
-    try:
-        task = get_task(conn, task_id)
-        if task is None:
+    res = get_task_status_service(
+        TaskStatusRequest(db_path=db_path, task_id=task_id, source="mcp")
+    )
+    if not res.ok:
+        if res.error_kind == "not_found":
             return json.dumps({
                 "status": "blocked",
                 "error": f"Tarefa nao encontrada: {task_id}",
                 "task_id": task_id,
             }), True
+        if res.error_kind in {"file_not_found", "readonly_db"}:
+            return json.dumps({
+                "status": "blocked",
+                "error": f"Nao foi possivel abrir banco em modo leitura: {res.error}",
+            }), True
+        return json.dumps({
+            "status": "blocked",
+            "error": res.error or "Erro ao consultar status",
+            "task_id": task_id,
+        }), True
 
-        status = task.get("status")
-        if status == "blocked":
-            task["human_action_required"] = build_hitl_payload(task_id, db_path)
-
-        task["schema_version"] = "1.0"
-        return json.dumps(task, ensure_ascii=False), False
-    finally:
-        try:
-            conn.close()
-        except Exception as exc:
-            # best-effort close em caminho read-only
-            _ = exc
+    task = dict(res.payload["task"])
+    if task.get("status") == "blocked":
+        task["human_action_required"] = build_hitl_payload(task_id, db_path)
+    task["schema_version"] = "1.0"
+    return json.dumps(task, ensure_ascii=False), False

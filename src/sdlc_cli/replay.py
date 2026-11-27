@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from typing import Any
 
-from ._readonly import ReadOnlyDBError, get_task, list_events_for_task, open_readonly
+from ..application.replay import replay_task_service
+from ..application.types import ReplayTaskRequest
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -44,56 +44,37 @@ def _emit(result: dict[str, Any], *, as_json: bool) -> None:
         )
 
 
+def _error_result(error: str, task_id: str) -> dict[str, Any]:
+    return {
+        "status": "blocked",
+        "error": error,
+        "task_id": task_id,
+        "read_only": True,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
-    conn = None
-    try:
-        conn = open_readonly(args.db)
-        task = get_task(conn, args.task_id)
-        if task is None:
-            err = {
-                "status": "blocked",
-                "error": f"task não encontrada: {args.task_id}",
-                "task_id": args.task_id,
-                "read_only": True,
-            }
-            _emit(err, as_json=args.json)
-            return 1
-        events = list_events_for_task(conn, args.task_id)
-        result = {
-            "status": "ok",
-            "task_id": args.task_id,
-            "task_status": task.get("status"),
-            "count": len(events),
-            "events": events,
-            "read_only": True,
-            "reexecution": False,
-            "d4_fusion_applied": False,
-        }
-        _emit(result, as_json=args.json)
-        return 0
-    except FileNotFoundError as exc:
-        err = {"status": "blocked", "error": str(exc), "task_id": args.task_id, "read_only": True}
+    res = replay_task_service(
+        ReplayTaskRequest(db_path=args.db, task_id=args.task_id, source="cli")
+    )
+    if not res.ok:
+        msg = res.error or "erro desconhecido"
+        if res.error_kind == "sqlite":
+            msg = f"erro ao ler DB: {res.error}"
+        err = _error_result(msg, args.task_id)
         _emit(err, as_json=args.json)
         return 1
-    except ReadOnlyDBError as exc:
-        err = {"status": "blocked", "error": str(exc), "task_id": args.task_id, "read_only": True}
-        _emit(err, as_json=args.json)
-        return 1
-    except sqlite3.Error as exc:
-        err = {
-            "status": "blocked",
-            "error": f"erro ao ler DB: {exc}",
-            "task_id": args.task_id,
-            "read_only": True,
-        }
-        _emit(err, as_json=args.json)
-        return 1
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception as exc:
-                # best-effort close em caminho read-only
-                _ = exc
+    result = {
+        "status": "ok",
+        "task_id": args.task_id,
+        "task_status": res.payload.get("task_status"),
+        "count": res.payload.get("count", 0),
+        "events": res.payload.get("events", []),
+        "read_only": True,
+        "reexecution": False,
+        "d4_fusion_applied": False,
+    }
+    _emit(result, as_json=args.json)
+    return 0

@@ -9,6 +9,17 @@ from typing import Any, Literal, Mapping
 AutonomyClass = Literal["A", "B", "C"]
 ExecutorKind = Literal["local", "command"]
 RunErrorKind = Literal["validation", "blocked", "conflict", "unexpected", None]
+ReadErrorKind = Literal[
+    "not_found",
+    "file_not_found",
+    "readonly_db",
+    "sqlite",
+    "io",
+    "db",
+    "validation",
+    "unexpected",
+    None,
+]
 
 
 @dataclass(frozen=True)
@@ -63,3 +74,49 @@ class RunTaskResult:
     payload: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
     error_kind: RunErrorKind = None
+
+
+@dataclass(frozen=True)
+class TaskStatusRequest:
+    """Request de consulta read-only de status de task."""
+
+    db_path: str
+    task_id: str
+    source: Literal["cli", "mcp", "api", "test"] = "api"
+
+
+@dataclass(frozen=True)
+class ListTasksRequest:
+    """Request de listagem read-only de tasks."""
+
+    db_path: str
+    status: str | None = None
+    limit: int | None = None
+    source: Literal["cli", "mcp", "api", "test"] = "api"
+
+
+@dataclass(frozen=True)
+class ReplayTaskRequest:
+    """Request de replay read-only de trilha de eventos."""
+
+    db_path: str
+    task_id: str
+    source: Literal["cli", "mcp", "api", "test"] = "api"
+
+
+@dataclass(frozen=True)
+class MetricsRequest:
+    """Request de métricas observáveis locais (read-only)."""
+
+    db_path: str
+    source: Literal["cli", "mcp", "api", "test"] = "api"
+
+
+@dataclass(frozen=True)
+class ReadResult:
+    """Resultado read-only genérico para status/list/replay/metrics."""
+
+    ok: bool
+    payload: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
+    error_kind: ReadErrorKind = None
