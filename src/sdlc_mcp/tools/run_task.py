@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ...runner import run_task
+from ...application import RunTaskRequest, run_task_service
 from ..security import validate_db_path
 from .status import build_hitl_payload
 
@@ -45,14 +45,18 @@ def handle_run_task(
         return json.dumps({"status": "blocked", "error": db_err}), True
 
     try:
-        result = run_task(
-            description=description,
-            db_path=str(db_path),
-            autonomy_class=autonomy,
-            task_id=arguments.get("task_id"),
-            correlation_id=arguments.get("correlation_id"),
-            task_idempotency_key=arguments.get("task_idempotency_key"),
+        service_result = run_task_service(
+            RunTaskRequest(
+                description=description,
+                db_path=str(db_path),
+                autonomy_class=autonomy,
+                task_id=arguments.get("task_id"),
+                correlation_id=arguments.get("correlation_id"),
+                task_idempotency_key=arguments.get("task_idempotency_key"),
+                source="mcp",
+            )
         )
+        result: dict[str, Any] = dict(service_result.payload)
     except Exception as exc:
         return json.dumps({
             "status": "blocked",
