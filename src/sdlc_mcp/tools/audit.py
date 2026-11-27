@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ...sdlc_cli.audit_task import run_audit
+from ...application.audit import run_audit
 from ..security import validate_db_path
 
 
