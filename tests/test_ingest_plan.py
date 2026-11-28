@@ -187,6 +187,7 @@ def test_mcp_ingest_plan_tool_success_and_error(tmp_path: Path) -> None:
                     "tasks": [
                         {"title": "MCP Task 1", "task_idempotency_key": "mcp-k1"},
                     ],
+                    "correlation_id": "cid-mcp-1",
                 },
             },
         })

@@ -28,6 +28,13 @@ def handle_ingest_plan(
             "error": f"Plano excede o limite maximo de {MAX_PLAN_TASKS} tarefas",
         }), True
 
+    correlation_id = arguments.get("correlation_id")
+    if not isinstance(correlation_id, str) or not correlation_id.strip():
+        return json.dumps({
+            "status": "error",
+            "error": "Argumento 'correlation_id' e obrigatorio para tools mutaveis",
+        }), True
+
     db_path = arguments.get("db") or default_db
     db_err = validate_db_path(db_path)
     if db_err is not None or not isinstance(db_path, str):

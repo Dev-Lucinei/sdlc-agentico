@@ -167,7 +167,11 @@ def test_mcp_ingest_is_error_on_rolled_back(
 
     db_path = str(tmp_path / "rb.db")
     payload_str, is_error = handle_ingest_plan(
-        {"tasks": [{"title": "T1"}, {"title": "T2"}], "db": db_path},
+        {
+            "tasks": [{"title": "T1"}, {"title": "T2"}],
+            "db": db_path,
+            "correlation_id": "cid-rb-1",
+        },
         default_db=None,
     )
     payload = json.loads(payload_str)

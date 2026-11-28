@@ -1,10 +1,7 @@
 """Registro e schemas das ferramentas Model Context Protocol (MCP) do SDLC Agêntico.
 
-Fase PROD-01a (DEC-040): 4 ferramentas estritamente read-only:
-- sdlc_get_task_status
-- sdlc_list_tasks
-- sdlc_audit_task
-- sdlc_get_metrics
+7 ferramentas registradas (DEC-040/041/042/043): 5 read-only/replay e 2 mutáveis.
+Mutáveis (`sdlc_ingest_plan`, `sdlc_run_task`) exigem `correlation_id` explícito.
 """
 
 from __future__ import annotations
@@ -131,8 +128,12 @@ READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Caminho do banco SQLite do SDLC (opcional).",
                 },
+                "correlation_id": {
+                    "type": "string",
+                    "description": "ID de correlação obrigatório (tools mutáveis).",
+                },
             },
-            "required": ["tasks"],
+            "required": ["tasks", "correlation_id"],
         },
     },
     {
@@ -160,7 +161,10 @@ READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
                     "description": "Caminho do banco SQLite (.db, sem '..').",
                 },
                 "task_id": {"type": "string"},
-                "correlation_id": {"type": "string"},
+                "correlation_id": {
+                    "type": "string",
+                    "description": "ID de correlação obrigatório (tools mutáveis).",
+                },
                 "task_idempotency_key": {"type": "string"},
                 "executor": {
                     "type": "string",
@@ -168,7 +172,7 @@ READONLY_TOOLS_SCHEMAS: list[dict[str, Any]] = [
                     "default": "local",
                 },
             },
-            "required": ["description"],
+            "required": ["description", "correlation_id"],
         },
     },
     {

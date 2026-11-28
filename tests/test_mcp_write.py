@@ -37,6 +37,7 @@ def test_run_task_class_a_completes_and_replay_works(tmp_path: Path) -> None:
             "description": "Executar rotina local Classe A",
             "autonomy_class": "A",
             "task_idempotency_key": "run-a-001",
+            "correlation_id": "cid-a-001",
         },
     )
     res = resp["result"]
@@ -69,6 +70,7 @@ def test_run_task_class_c_blocks_with_hitl_payload(tmp_path: Path) -> None:
         {
             "description": "Operacao sensivel Classe C",
             "autonomy_class": "C",
+            "correlation_id": "cid-c-001",
         },
     )
     res = resp["result"]
@@ -91,7 +93,7 @@ def test_run_task_blocks_command_executor_and_bad_db_paths(tmp_path: Path) -> No
         out,
         1,
         "sdlc_run_task",
-        {"description": "Tentativa command", "executor": "command"},
+        {"description": "Tentativa command", "executor": "command", "correlation_id": "cid-sec-1"},
     )
     assert r_cmd["result"]["isError"] is True
     assert "bloqueado" in r_cmd["result"]["content"][0]["text"].lower()
@@ -102,7 +104,7 @@ def test_run_task_blocks_command_executor_and_bad_db_paths(tmp_path: Path) -> No
         out,
         2,
         "sdlc_run_task",
-        {"description": "Traversal", "db": "../escape.db"},
+        {"description": "Traversal", "db": "../escape.db", "correlation_id": "cid-sec-2"},
     )
     assert r_trav["result"]["isError"] is True
     assert "traversal" in r_trav["result"]["content"][0]["text"].lower()
@@ -113,13 +115,19 @@ def test_run_task_blocks_command_executor_and_bad_db_paths(tmp_path: Path) -> No
         out,
         3,
         "sdlc_run_task",
-        {"description": "Extensao invalida", "db": str(tmp_path / "bad.txt")},
+        {
+            "description": "Extensao invalida",
+            "db": str(tmp_path / "bad.txt"),
+            "correlation_id": "cid-sec-3",
+        },
     )
     assert r_ext["result"]["isError"] is True
     assert ".db" in r_ext["result"]["content"][0]["text"]
 
     # 4. Descrição vazia rejeitada
-    r_desc = _call_tool(server, out, 4, "sdlc_run_task", {"description": "  "})
+    r_desc = _call_tool(
+        server, out, 4, "sdlc_run_task", {"description": "  ", "correlation_id": "cid-sec-4"}
+    )
     assert r_desc["result"]["isError"] is True
 
 
