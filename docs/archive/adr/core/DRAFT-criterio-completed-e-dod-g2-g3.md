@@ -3,10 +3,12 @@ title: "DRAFT — Critério operacional de `completed` e DoD de saída G2→G3 (
 date: "2026-11-18"
 project: "sdlc-agentico"
 source: "tech-lead/code-implementer (sessão atual), DEC-032 F2.7-téc"
-status: "draft — não aprovado; promoção a accepted = Classe C"
+status: "superseded — promovido para ADR-009 (DEC-046, 2026-11-29, Classe C)"
 ---
 
-> **Aviso obrigatório:** este é um **rascunho NÃO numerado** (prefixo `DRAFT-`, sem identidade ADR-NNN), autorizado pela fatia Classe B da Fase 2 (DEC-032, 2026-11-18, F2.7-téc) exclusivamente para **propor** (i) o critério operacional de `completed` e (ii) o DoD de saída G2→G3. **Nada aqui é vigente.** Promoção deste rascunho a ADR `accepted` (numerado) é **Classe C** futura, exclusiva do Mantenedor/PO, com registro em `.agents/DECISIONS.md`. Nenhuma semântica `done/completed/approved` vigente é alterada por este documento; nenhum status de ADR accepted é modificado; nenhum `approved` é declarado. G3 "verde"/operacional **não** é declarável por este rascunho (DEC-032, seção (d)).
+> **SUPERSEDED (DEC-046, 2026-11-29, Classe C):** este rascunho foi promovido e aceito como [`ADR-009-criterio-completed-dod-g2-g3.md`](./ADR-009-criterio-completed-dod-g2-g3.md). Este arquivo é mantido apenas para rastreabilidade histórica; **não é vigente**. A fonte vigente é o ADR-009 accepted.
+>
+> **Aviso histórico (2026-11-18):** este era um **rascunho NÃO numerado** (prefixo `DRAFT-`, sem identidade ADR-NNN), autorizado pela fatia Classe B da Fase 2 (DEC-032, 2026-11-18, F2.7-téc) exclusivamente para **propor** (i) o critério operacional de `completed` e (ii) o DoD de saída G2→G3. Promoção a ADR `accepted` (numerado) ocorreu por DEC-046 (Classe C). Nenhuma semântica `done/completed/approved` vigente foi alterada por este documento; G3 "verde"/operacional **não** foi declarado por este rascunho.
 
 **Classe de autonomia declarada:** B (proposta documental reversível; nenhuma ação Classe C executada; nenhum `approved`/`completed` declarado como fato).
 

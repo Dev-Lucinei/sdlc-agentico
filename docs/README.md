@@ -6,7 +6,7 @@
 - `AGENTS.md` — regras operacionais do repo (autonomia A/B/C, evidência, gates).
 - `docs/README.md` — este índice mínimo.
 - `docs/00-painel-gerencial-consolidado.md` — telemetria/status (SoT volátil, §0).
-- `.agents/DECISIONS.md` — índice de decisões (DEC-001..045); corpos em `docs/archive/decisions/` (sob demanda).
+- `.agents/DECISIONS.md` — índice de decisões (DEC-001..046); corpos em `docs/archive/decisions/` (sob demanda).
 - `.agents/schemas/` — schemas machine-readable.
 
 ## Arquivo (fora do caminho ativo, não carregar por padrão)
