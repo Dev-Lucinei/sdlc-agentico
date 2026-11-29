@@ -111,6 +111,23 @@ def collect_metrics(*, db: PersistenceDB) -> dict[str, Any]:
             "max_ms": max(durations),
         }
 
+    kpi_contract = {
+        "schema_name": "sdlc.kpi_contract.local",
+        "schema_version": "1.0.0",
+        "status": "approved_contract_only",
+        "decision_ref": "DEC-046/ADR-009 (3A)",
+        "human_review_min": None,
+        "rework_iterations_technical": reexecution_runs,
+        "rework_iterations_human": None,
+        "po_acceptance_rate": None,
+        "lead_time_technical_ms": lead_time,
+        "lead_time_value_days": None,
+        "notes": [
+            "KPIs humanos/valor null até schema/fonte estruturada; sem inferência por texto livre.",
+            "Lead time técnico (ms) separado de lead time de valor/decisão (dias).",
+        ],
+    }
+
     return {
         "schema_name": "sdlc.metrics.local",
         "schema_version": "1.0.0",
@@ -127,8 +144,12 @@ def collect_metrics(*, db: PersistenceDB) -> dict[str, Any]:
         "outcomes": run_outcomes,
         "task_status_counts": task_status_counts,
         "lead_time_ms": lead_time,
+        "lead_time_technical_ms": lead_time,
+        "kpi_contract": kpi_contract,
         "notes": [
             "Métricas observáveis locais; sem aprovação de targets/KPIs (DEC-035).",
+            "Contrato KPI mínimo aceito por DEC-046/ADR-009 (3A); "
+            "KPIs humanos/valor null até schema estruturado.",
             "Sem PII/segredo; read-only.",
         ],
     }

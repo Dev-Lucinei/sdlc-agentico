@@ -475,3 +475,75 @@ def test_metrics_subcommand_missing_db() -> None:
     assert r.returncode == 1
     data = json.loads(r.stdout)
     assert data["status"] == "blocked"
+
+
+# ---------------------------------------------------------------------------
+# DEC-046 KPI contract (plano v3.1, casos 141-143)
+# ---------------------------------------------------------------------------
+
+
+def test_kpi_contract_humanos_null_quando_sem_schema(tmp_path: Path) -> None:
+    """Caso 141: KPIs humanos/valor null até schema/fonte estruturada existir."""
+    db_path = tmp_path / "kpi.db"
+    run_task(description="kpi", db_path=str(db_path), autonomy_class="A")
+    with PersistenceDB(path=db_path) as db:
+        result = metrics_mod.collect_metrics(db=db)
+
+    contract = result.get("kpi_contract")
+    assert isinstance(contract, dict)
+    assert contract.get("human_review_min") is None
+    assert contract.get("po_acceptance_rate") is None
+    assert contract.get("lead_time_value_days") is None
+    assert contract.get("rework_iterations_human") is None
+    assert contract.get("decision_ref") == "DEC-046/ADR-009 (3A)"
+    assert contract.get("status") == "approved_contract_only"
+
+
+def test_lead_time_tecnico_separado_de_valor(tmp_path: Path) -> None:
+    """Caso 142: lead_time técnico vem de collect_metrics; separado do valor."""
+    db_path = tmp_path / "kpi.db"
+    run_task(description="kpi", db_path=str(db_path), autonomy_class="A")
+    with PersistenceDB(path=db_path) as db:
+        result = metrics_mod.collect_metrics(db=db)
+
+    assert "lead_time_technical_ms" in result
+    assert result["lead_time_technical_ms"] == result["lead_time_ms"]
+    contract = result["kpi_contract"]
+    assert contract["lead_time_technical_ms"] == result["lead_time_ms"]
+    assert contract["lead_time_value_days"] is None
+
+
+def test_lead_time_tecnico_null_quando_timestamps_ausentes(tmp_path: Path) -> None:
+    """Caso 142: ausência de timestamps => null; sem fallback sintético."""
+    db_path = tmp_path / "kpi.db"
+    with PersistenceDB(path=db_path) as db:
+        db.insert_event(
+            "run.started",
+            {"task_id": "t1", "correlation_id": "c-no-done"},
+            timestamp="2026-01-01T00:00:00Z",
+        )
+        result = metrics_mod.collect_metrics(db=db)
+
+    assert result["lead_time_ms"] is None
+    assert result["lead_time_technical_ms"] is None
+    assert result["kpi_contract"]["lead_time_technical_ms"] is None
+    assert result["kpi_contract"]["lead_time_value_days"] is None
+
+
+def test_kpi_contract_denominador_zero_e_db_ausente(tmp_path: Path) -> None:
+    """Caso 143: po_acceptance_rate null sem fonte; DB ausente => política definida."""
+    db_path = tmp_path / "empty.db"
+    with PersistenceDB(path=db_path) as db:
+        result = metrics_mod.collect_metrics(db=db)
+
+    assert result["kpi_contract"]["po_acceptance_rate"] is None
+    assert result["kpi_contract"]["human_review_min"] is None
+    assert result["kpi_contract"]["lead_time_value_days"] is None
+    assert result["kpi_contract"]["rework_iterations_human"] is None
+    assert result["kpi_contract"]["rework_iterations_technical"] == 0
+
+    # DB ausente: CLI já retorna blocked/error; política explícita no contrato.
+    r = _run_cli(["metrics", "--db", str(tmp_path / "missing.db"), "--json"])
+    assert r.returncode == 1
+    data = json.loads(r.stdout)
+    assert data["status"] == "blocked"

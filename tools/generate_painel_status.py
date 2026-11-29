@@ -108,7 +108,18 @@ def _build_decisions_log(
     return summary
 
 
-def _build_proxima_acao(rows: list[dict[str, str]], max_dec: int) -> str:
+def _dec046_vigente(rows: list[dict[str, str]]) -> bool:
+    """Retorna True quando DEC-046 está presente e vigente no índice."""
+    for row in rows:
+        if row.get("id") == "DEC-046":
+            status = str(row.get("status", "")).lower()
+            return "vigente" in status
+    return False
+
+
+def _build_proxima_acao(
+    rows: list[dict[str, str]], max_dec: int, *, dec046_active: bool = False
+) -> str:
     max_padded = f"{max_dec:03d}"
     last_rows = [r for r in rows if r["id"] == f"DEC-{max_padded}"]
     if last_rows:
@@ -119,14 +130,72 @@ def _build_proxima_acao(rows: list[dict[str, str]], max_dec: int) -> str:
         )
     else:
         base = f"DEC-{max_padded} registrado em docs/archive/decisions/. "
+    if dec046_active:
+        escopo = (
+            "E4, G3 verde/marco verde, CR-009-C e CR-010-C permanecem fora de escopo "
+            "ou bloqueados (DEC-030, DEC-032, DEC-044, DEC-046). KPIs mínimos: contrato "
+            "aprovado (DEC-046/ADR-009); KPIs humanos/valor permanecem null até "
+            "schema estruturado. "
+        )
+    else:
+        escopo = "E4 e KPIs fora de escopo (DEC-030, DEC-044). "
     return (
         base
         + "Próxima ação: manter consistência entre .agents/DECISIONS.md, "
         "docs/00-painel-gerencial-consolidado.md e .agents/schemas/painel-status.json "
         f"(regenerar a cada novo DEC; DEC-{max_padded} é o topo do log vigente). "
-        "E4 e KPIs fora de escopo (DEC-030, DEC-044). "
-        "Sem promoção de status — execução ≠ completed ≠ approved."
+        + escopo
+        + "Sem promoção de status — execução ≠ completed ≠ approved."
     )
+
+
+def _derive_dec046_aggregation(existing: dict) -> dict:
+    base = dict(
+        existing.get(
+            "aggregation_status",
+            {
+                "phase": "F-ÚNICO-2 (Evolução) em andamento",
+                "baseline": "publicada (DEC-024)",
+                "fase1": "done",
+                "e1_e3": "approved (DEC-030, Classe C)",
+                "e4": "nao-aprovado",
+            },
+        )
+    )
+    base["kpis"] = (
+        "aprovados_minimos (DEC-046, Classe C — contrato ADR-009; "
+        "telemetria local; KPIs humanos null até schema estruturado)"
+    )
+    base["g3"] = "criterio_e_dod_accepted (ADR-009, DEC-046); marco_verde_nao_declarado"
+    base.setdefault("baseline", "publicada (DEC-024)")
+    base.setdefault("fase1", "done")
+    base.setdefault("e1_e3", "approved (DEC-030, Classe C)")
+    base.setdefault("e4", "nao-aprovado")
+    return base
+
+
+def _derive_dec046_lacunas() -> list[str]:
+    return [
+        "capacidade_tracking (DEC-027/DEC-032: ~4-8h/sem CONFIRMADA; tracking = docs/; "
+        "ferramenta externa para escala pendente — CR-010-C)",
+        "kpis_minimos_APROVADOS_CONTRATO (DEC-046, Classe C — contrato ADR-009; "
+        "telemetria local; KPIs humanos/valor null até schema estruturado)",
+        "e4_nao_aprovado (fora do escopo de DEC-030/DEC-046; requer pacote próprio + "
+        "decisão Classe C do PO)",
+        "lac_idemp_02_05_RESOLVIDA (DEC-046, Classe C — tabela verificável nominal; "
+        "evidência em testes automatizados e código; ver DEC-046 §1A)",
+        "criterio_completed_ADR_009_ACCEPTED (DEC-046, Classe C — ADR-009 accepted; "
+        "G3 verde não declarado)",
+        "g3_nao_declarado (gate G3 não verde; sem declaração; promoção de semáforo = Classe C)",
+        "docs_reduzidas_pos_Fases_A-C (DEC-031: índice vigente + corpos sob demanda)",
+    ]
+
+
+def _derive_dec046_decisoes_pendentes() -> list[str]:
+    return [
+        "adocao_ferramenta_tracking_escala (CR-010-C — Classe C pendente)",
+        "e4_aceite_valor (E4 NÃO aprovado — DEC-030/DEC-046 4B)",
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -195,17 +264,16 @@ def generate(
     existing = _load_existing(out_path) if not check_mode else _load_existing(out_path)
 
     # 5. Monta o JSON gerado
+    dec046_active = _dec046_vigente(rows)
     decisions_log = _build_decisions_log(rows, max_dec, decisions_dir)
-    proxima_acao = _build_proxima_acao(rows, max_dec)
+    proxima_acao = _build_proxima_acao(rows, max_dec, dec046_active=dec046_active)
 
-    generated: dict = {
-        "derived": True,
-        "derivation_note": (
-            "derivado de .agents/DECISIONS.md (índice) e docs/archive/decisions/ "
-            "(corpos append-only) — regenerar a cada DEC; não editar manualmente como fonte"
-        ),
-        # Preserva campos existentes que são definidos manualmente ou semi-estáticos
-        "aggregation_status": existing.get(
+    if dec046_active:
+        aggregation_status = _derive_dec046_aggregation(existing)
+        lacunas_consolidadas = _derive_dec046_lacunas()
+        decisoes_pendentes = _derive_dec046_decisoes_pendentes()
+    else:
+        aggregation_status = existing.get(
             "aggregation_status",
             {
                 "phase": "F-ÚNICO-2 (Evolução) em andamento",
@@ -214,14 +282,26 @@ def generate(
                 "e1_e3": "approved (DEC-030, Classe C)",
                 "e4": "nao-aprovado",
             },
+        )
+        lacunas_consolidadas = existing.get("lacunas_consolidadas", [])
+        decisoes_pendentes = existing.get("decisoes_pendentes", [])
+
+    generated: dict = {
+        "derived": True,
+        "derivation_note": (
+            "derivado de .agents/DECISIONS.md (índice) e docs/archive/decisions/ "
+            "(corpos append-only) — regenerar a cada DEC; não editar manualmente como fonte"
         ),
+        # Com DEC-046 vigente, campos de agregação/lacunas/pendências são derivados
+        # deterministicamente (§3 do plano v3.1). Sem DEC-046, comportamento idêntico ao atual.
+        "aggregation_status": aggregation_status,
         "sdlc_baseline": existing.get("sdlc_baseline", "v1_audited_compact"),
         "repository_state": existing.get(
             "repository_state", "fase1_concluida_fase2_em_andamento"
         ),
         "decisions_log": decisions_log,
-        "lacunas_consolidadas": existing.get("lacunas_consolidadas", []),
-        "decisoes_pendentes": existing.get("decisoes_pendentes", []),
+        "lacunas_consolidadas": lacunas_consolidadas,
+        "decisoes_pendentes": decisoes_pendentes,
         "no_go_flags": existing.get("no_go_flags", []),
         "proxima_acao_recomendada": proxima_acao,
     }
