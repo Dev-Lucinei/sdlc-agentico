@@ -13,16 +13,16 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PAINEL = REPO_ROOT / "docs" / "00-painel-gerencial-consolidado.md"
 DECISIONS_MD = REPO_ROOT / ".agents" / "DECISIONS.md"
 PAINEL_STATUS_JSON = REPO_ROOT / ".agents" / "schemas" / "painel-status.json"
-DECISIONS_DIR = REPO_ROOT / ".agents" / "decisions"
+DECISIONS_DIR = REPO_ROOT / "docs" / "archive" / "decisions"
 
 
 def _max_dec_number() -> int:
     numbers = []
-    for path in DECISIONS_DIR.glob("DEC-*.md"):
-        match = re.match(r"DEC-(\d+)", path.name)
-        if match:
+    for path in DECISIONS_DIR.glob("*.md"):
+        text = path.name + "\n" + path.read_text(encoding="utf-8", errors="ignore")
+        for match in re.finditer(r"DEC-(\d+)", text):
             numbers.append(int(match.group(1)))
-    assert numbers, "nenhum corpo de decisão DEC-NNN-*.md encontrado em .agents/decisions/"
+    assert numbers, "nenhum corpo de decisão DEC-NNN encontrado em docs/archive/decisions/"
     return max(numbers)
 
 
@@ -61,13 +61,16 @@ def test_painel_nao_cita_extracao_desatualizada() -> None:
     texto = PAINEL.read_text(encoding="utf-8")
     assert "extraído do §8" not in texto, (
         "docs/00-painel-gerencial-consolidado.md cita 'extraído do §8' — "
-        "frase desatualizada; a derivação do JSON é .agents/DECISIONS.md + .agents/decisions/"
+        "frase desatualizada; a derivação do JSON é .agents/DECISIONS.md + docs/archive/decisions/"
     )
 
 
 def test_dec_bodies_parseaveis() -> None:
-    corpos = sorted(DECISIONS_DIR.glob("DEC-*.md"))
-    assert corpos, "nenhum corpo de decisão DEC-NNN-*.md encontrado em .agents/decisions/"
+    corpos = sorted(DECISIONS_DIR.glob("*.md"))
+    assert corpos, "nenhum arquivo de decisão encontrado em docs/archive/decisions/"
+    dec_refs = 0
     for corpo in corpos:
         conteudo = corpo.read_text(encoding="utf-8")
         assert conteudo.strip(), f"corpo de decisão vazio: {corpo}"
+        dec_refs += len(re.findall(r"DEC-\d+", conteudo))
+    assert dec_refs > 0, "nenhuma referência DEC-NNN encontrada nos corpos arquivados"

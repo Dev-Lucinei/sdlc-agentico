@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import tempfile
-from typing import Any
+from typing import Any, Literal, cast
 
-from src.runner import run_task
+from ..application import RunTaskRequest, run_task_service
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -102,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return EXIT_CLI_ARGUMENT_ERROR if exc.code != 0 else 0
 
-    from src.task_spec import TaskSpec, load_task_spec_file
+    from ..task_spec import TaskSpec, load_task_spec_file
 
     spec: TaskSpec = {}
     if args.spec_file:
@@ -128,10 +126,13 @@ def main(argv: list[str] | None = None) -> int:
         _emit(err, as_json=args.json)
         return EXIT_CLI_ARGUMENT_ERROR
 
-    autonomy_class = (
-        args.autonomy_class
-        if argv is not None and "--autonomy-class" in argv
-        else spec.get("autonomy_class") or args.autonomy_class
+    autonomy_class = cast(
+        Literal["A", "B", "C"],
+        (
+            args.autonomy_class
+            if argv is not None and "--autonomy-class" in argv
+            else spec.get("autonomy_class") or args.autonomy_class
+        ),
     )
     task_id = args.task_id or spec.get("task_id")
     correlation_id = args.correlation_id or spec.get("correlation_id")
@@ -142,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
         else spec.get("executor") or args.executor
     )
 
-    executor_name: str | None = None
+    executor_name: Literal["local", "command"] | None = None
     executor_kwargs: dict[str, Any] | None = None
 
     if executor_choice == "command":
@@ -211,34 +212,27 @@ def main(argv: list[str] | None = None) -> int:
             "dry_run": args.dry_run,
         }
 
-    db_path = args.db
-    temp_db: str | None = None
     try:
-        if args.dry_run:
-            fd, temp_db = tempfile.mkstemp(suffix=".db", prefix="sdlc-dryrun-")
-            os.close(fd)
-            db_path = temp_db
-
-        result = run_task(
-            description=description,
-            db_path=db_path,
-            autonomy_class=autonomy_class,
-            executor=None,
-            executor_name=executor_name,
-            executor_kwargs=executor_kwargs,
-            task_id=task_id,
-            correlation_id=correlation_id,
-            task_idempotency_key=idempotency_key,
+        service_result = run_task_service(
+            RunTaskRequest(
+                description=description,
+                db_path=args.db,
+                autonomy_class=autonomy_class,
+                executor_name=executor_name,
+                executor_kwargs=executor_kwargs,
+                task_id=task_id,
+                correlation_id=correlation_id,
+                task_idempotency_key=idempotency_key,
+                dry_run=bool(args.dry_run),
+                source="cli",
+            )
         )
-
+        result = dict(service_result.payload)
         if args.dry_run:
-            result = dict(result)
             result["dry_run"] = True
             result["db_path"] = None
             result["events_emitted"] = list(result.get("events_emitted") or [])
-            # não manter DB temporário
         _emit(result, as_json=args.json)
-
         status = result.get("status")
         return 0 if status == "done" else 1
     except Exception as exc:
@@ -249,12 +243,6 @@ def main(argv: list[str] | None = None) -> int:
         }
         _emit(err, as_json=args.json)
         return 1
-    finally:
-        if temp_db and os.path.exists(temp_db):
-            try:
-                os.remove(temp_db)
-            except OSError:
-                pass
 
 
 if __name__ == "__main__":

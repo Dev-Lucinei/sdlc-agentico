@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.persistence import PersistenceDB
-from src.sdlc_cli.metrics import collect_metrics
+from ...application.metrics import collect_metrics
+from ...persistence import PersistenceDB
+from ..security import validate_db_path
 
 
 def handle_get_metrics(
@@ -15,11 +16,9 @@ def handle_get_metrics(
 ) -> tuple[str, bool]:
     """Coleta métricas agregadas do SDLC e retorna (payload_str, is_error)."""
     db_path = arguments.get("db") or default_db
-    if not db_path:
-        return json.dumps({
-            "status": "blocked",
-            "error": "Caminho do banco SQLite nao informado",
-        }), True
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "blocked", "error": db_err or "Caminho invalido"}), True
 
     try:
         db = PersistenceDB(db_path)
@@ -30,8 +29,10 @@ def handle_get_metrics(
         }), True
 
     try:
-        metrics = collect_metrics(db=db)
-        return json.dumps(metrics, ensure_ascii=False), False
+        mdata = collect_metrics(db=db)
+        if isinstance(mdata, dict):
+            mdata["schema_version"] = "1.0"
+        return json.dumps(mdata, ensure_ascii=False), False
     except Exception as exc:
         return json.dumps({
             "status": "blocked",

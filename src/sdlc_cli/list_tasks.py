@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from typing import Any
 
-from ._readonly import ReadOnlyDBError, open_readonly
-from ._readonly import list_tasks as _list_tasks
+from ..application.list_tasks import list_tasks_service
+from ..application.types import ListTasksRequest
+from ._readonly import list_tasks as _list_tasks  # compat para importadores legados
+
+__all__ = ["main", "_list_tasks"]
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -50,40 +52,24 @@ def _emit(result: dict[str, Any], *, as_json: bool) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
-    conn = None
-    try:
-        if args.limit is not None and args.limit < 0:
-            raise ValueError("limit deve ser >= 0")
-        conn = open_readonly(args.db)
-        tasks = _list_tasks(conn, status=args.status, limit=args.limit)
-        result = {
-            "status": "ok",
-            "count": len(tasks),
-            "tasks": tasks,
-            "read_only": True,
-            "filters": {
-                "status": args.status,
-                "limit": args.limit,
-            },
-        }
-        _emit(result, as_json=args.json)
-        return 0
-    except FileNotFoundError as exc:
-        err = {"status": "blocked", "error": str(exc), "read_only": True}
+    res = list_tasks_service(
+        ListTasksRequest(
+            db_path=args.db, status=args.status, limit=args.limit, source="cli"
+        )
+    )
+    if not res.ok:
+        msg = res.error or "erro desconhecido"
+        if res.error_kind == "sqlite":
+            msg = f"erro ao ler DB: {res.error}"
+        err = {"status": "blocked", "error": msg, "read_only": True}
         _emit(err, as_json=args.json)
         return 1
-    except (ReadOnlyDBError, ValueError) as exc:
-        err = {"status": "blocked", "error": str(exc), "read_only": True}
-        _emit(err, as_json=args.json)
-        return 1
-    except sqlite3.Error as exc:
-        err = {"status": "blocked", "error": f"erro ao ler DB: {exc}", "read_only": True}
-        _emit(err, as_json=args.json)
-        return 1
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception as exc:
-                # best-effort close em caminho read-only
-                _ = exc
+    result = {
+        "status": "ok",
+        "count": res.payload["count"],
+        "tasks": res.payload["tasks"],
+        "read_only": True,
+        "filters": res.payload["filters"],
+    }
+    _emit(result, as_json=args.json)
+    return 0

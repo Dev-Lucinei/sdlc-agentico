@@ -21,9 +21,10 @@ import logging
 import sys
 import threading
 import uuid
+from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Generator
 
 __all__ = [
     "JSONFormatter",
@@ -32,6 +33,7 @@ __all__ = [
     "set_correlation_id",
     "get_correlation_id",
     "new_correlation_id",
+    "correlation_scope",
     "metrics",
 ]
 
@@ -126,3 +128,21 @@ class Metrics:
 
 
 metrics = Metrics()
+
+
+@contextmanager
+def correlation_scope(correlation_id: str | None = None) -> Generator[str, None, None]:
+    """Context manager que define e restaura o correlation_id no contexto atual.
+
+    Exemplo::
+
+        with correlation_scope() as cid:
+            logger.info("operacao iniciada", extra={"event": "op.start"})
+            # cid contém o correlation_id gerado automaticamente
+    """
+    cid = correlation_id or new_correlation_id()
+    token = set_correlation_id(cid)
+    try:
+        yield cid
+    finally:
+        _correlation_id_var.reset(token)

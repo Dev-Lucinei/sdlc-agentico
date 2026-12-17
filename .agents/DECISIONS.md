@@ -1,8 +1,8 @@
 ---
 title: "DECISIONS — log de decisões Classe C (índice vigente — apenas `vigente`; ver arquivo-status para histórico)"
-date: "2026-11-23"
+date: "2026-11-29"
 project: "sdlc-agentico"
-source: "gerente-projeto + Mantenedor Lucinei (bifurcação DEC-031, 2026-11-18)"
+source: "gerente-projeto + Mantenedor Lucinei (bifurcação DEC-031, 2026-11-18; DEC-046 2026-11-29)"
 status: "vigente"
 ---
 
@@ -16,11 +16,11 @@ Classe C exige `decided_by` humano explícito + evidência; execução ≠ `comp
 
 PROIBIDO: promover/registrar `approved`/`accepted` sem decisão humana Classe C explícita registrada neste log. Anti-pattern: inferir "aceite" de execução concluída (ex.: suíte verde ⇒ incremento `approved` sem DEC). Recuperação: reverter a promoção, registrar a correção como nova entrada ou adendo explícito (nunca reescrever entradas) e submeter a decisão ao humano antes do próximo passo.
 
-Corpos em `.agents/decisions/DEC-NNN-<slug>.md`; arquivo congelado `.agents/decisions/arquivo-2026-11-16.md` (seções stale, 2026-11-16).
+Corpos em `docs/archive/decisions/DEC-NNN-<slug>.md` (consulta sob demanda); arquivo congelado `docs/archive/decisions/arquivo-2026-11-16.md` preservado.
 
 LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold. O quê extrair: filtrar status ≠ superseded; toda promoção exige decisão humana Classe C registrada antes do próximo passo. Demais leituras: sob demanda. (~4k tokens)
 
-## Índice (DEC-001…DEC-044)
+## Índice (DEC-001…DEC-046)
 
 | ID | Data | Título | Classe | Status | superseded_by |
 |---|---|---|---|---|---|
@@ -53,10 +53,12 @@ LEIA quando: propor promoção de estado/ADR novo/mudança de gate ou threshold.
 | DEC-042 | 2026-11-24 | Ingestão em Lote de Tarefas (PROD-03) | C | vigente (Classe C) | — |
 | DEC-043 | 2026-11-24 | Threat Model e Kickoff PROD-04 (sdlc_run_task e sdlc_replay_task) | C | vigente (Classe C) | — |
 | DEC-044 | 2026-11-25 | Aceite de valor PO: PROD-01a, PROD-02, PROD-03, PROD-04, PROD-05 | C | vigente (Classe C) | — |
-| arquivo-status | 2026-11-19 | 15 entradas não-vigentes arquivadas | — | ver .agents/decisions/arquivo-status-2026-11-19.md | — |
+| DEC-045 | 2026-11-25 | Hardening arquitetural, interfaces e documentação (A1, B1, C1) | C | vigente (Classe C) | — |
+| DEC-046 | 2026-11-29 | Desbloqueio Trilha C (F-ÚNICO-2): 1A LAC-IDEMP-02..05, 2A ADR-009, 3A contrato KPIs, 4B escopo mantido | C | vigente (Classe C) | — |
+| arquivo-status | 2026-11-19 | 15 entradas não-vigentes arquivadas | — | ver docs/archive/decisions/arquivo-status-2026-11-19.md | — |
 
 ## Ponteiros
 
-- Corpos: `.agents/decisions/DEC-NNN-<slug>.md` (append-only; nunca reescrever).
-- Arquivo congelado: `.agents/decisions/arquivo-2026-11-16.md`.
-- Índice do repo: `docs/README.md`; DEC-031: `.agents/decisions/DEC-031-bifurcacao-log-decisoes.md`; DEC-032: `.agents/decisions/DEC-032-kickoff-fase2-evolucao.md`; DEC-033: `.agents/decisions/DEC-033-dedupe-atomico-idempotency-key.md`; DEC-034: `.agents/decisions/DEC-034-piloto-manual-minimo-desbloqueado.md`; DEC-035: `.agents/decisions/DEC-035-aceite-piloto-kpis-proposta.md`; DEC-036: `.agents/decisions/DEC-036-ratificacao-00-vigente-fail-under-80.md`; DEC-037: `.agents/decisions/DEC-037-reorganizacao-sot-agents.md`; DEC-038: `.agents/decisions/DEC-038-lote-mem-v2-destravamento.md`; DEC-039: `.agents/decisions/DEC-039-ratificacao-aprovacao-operacional-classe-c.md`; DEC-040: `.agents/decisions/DEC-040-servidor-mcp-read-only.md`; DEC-041: `.agents/decisions/DEC-041-skill-e-hardening-mcp-prod-02-05.md`; DEC-042: `.agents/decisions/DEC-042-ingestao-em-lote-prod-03.md`; DEC-043: `.agents/decisions/DEC-043-threat-model-e-kickoff-prod-04.md`; DEC-044: `.agents/decisions/DEC-044-aceite-valor-prod-01a-05.md`.
+- Corpos: `docs/archive/decisions/DEC-NNN-<slug>.md` (consulta sob demanda; preservar conteúdo).
+- Arquivo congelado: `docs/archive/decisions/arquivo-2026-11-16.md`.
+- Índice do repo: `docs/README.md`; DEC-031: `docs/archive/decisions/DEC-031-bifurcacao-log-decisoes.md`; DEC-032: `docs/archive/decisions/DEC-032-kickoff-fase2-evolucao.md`; DEC-033: `docs/archive/decisions/DEC-033-dedupe-atomico-idempotency-key.md`; DEC-034: `docs/archive/decisions/DEC-034-piloto-manual-minimo-desbloqueado.md`; DEC-035: `docs/archive/decisions/DEC-035-aceite-piloto-kpis-proposta.md`; DEC-036: `docs/archive/decisions/DEC-036-ratificacao-00-vigente-fail-under-80.md`; DEC-037: `docs/archive/decisions/DEC-037-reorganizacao-sot-agents.md`; DEC-038: `docs/archive/decisions/DEC-038-lote-mem-v2-destravamento.md`; DEC-039: `docs/archive/decisions/DEC-039-ratificacao-aprovacao-operacional-classe-c.md`; DEC-040: `docs/archive/decisions/DEC-040-servidor-mcp-read-only.md`; DEC-041: `docs/archive/decisions/DEC-041-skill-e-hardening-mcp-prod-02-05.md`; DEC-042: `docs/archive/decisions/DEC-042-ingestao-em-lote-prod-03.md`; DEC-043: `docs/archive/decisions/DEC-043-threat-model-e-kickoff-prod-04.md`; DEC-044: `docs/archive/decisions/DEC-044-aceite-valor-prod-01a-05.md`; DEC-045: `docs/archive/decisions/DEC-045-hardening-arquitetural-interfaces-documentacao.md`; DEC-046: `docs/archive/decisions/DEC-046-desbloqueio-trilha-c-f-unico-2.md`.

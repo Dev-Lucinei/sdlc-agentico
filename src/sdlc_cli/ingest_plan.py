@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 from typing import Any
 
-from src.ingest import IngestPlanResult, ingest_plan, parse_plan_file, validate_ingest_plan
+from ..application import IngestPlanRequest, ingest_plan_service
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -33,7 +32,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _emit(result: IngestPlanResult, *, as_json: bool) -> None:
+def _emit(result: dict[str, Any], *, as_json: bool) -> None:
     if as_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
@@ -57,17 +56,33 @@ def main(argv: list[str] | None = None) -> int:
             exit_cli_argument_error if exc.code != 0 else 0
         )
 
-    plan_path = Path(args.plan_file)
-    try:
-        raw_plan: dict[str, Any] = parse_plan_file(plan_path)
-        tasks = validate_ingest_plan(raw_plan)
-    except (FileNotFoundError, ValueError) as exc:
+    service_result = ingest_plan_service(
+        IngestPlanRequest(
+            plan_file=args.plan_file,
+            db_path=args.db,
+            source="cli",
+        )
+    )
+
+    if service_result.error_kind in {"validation", "io"}:
         if args.json:
-            print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
+            print(
+                json.dumps(
+                    {"status": "error", "error": service_result.error},
+                    ensure_ascii=False,
+                )
+            )
         else:
-            print(f"Erro de validação do plano: {exc}")
+            print(f"Erro de validação do plano: {service_result.error}")
         return exit_cli_argument_error
 
-    result = ingest_plan(tasks, db_path=args.db)
-    _emit(result, as_json=bool(args.json))
-    return 1 if result["error"] > 0 else 0
+    payload = service_result.payload
+    if service_result.error_kind is not None and "total" not in payload:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False))
+        else:
+            print(f"Erro: {service_result.error}")
+        return 1
+
+    _emit(payload, as_json=bool(args.json))
+    return 1 if int(payload.get("error", 0)) > 0 else 0

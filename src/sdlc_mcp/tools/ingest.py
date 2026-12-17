@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from src.ingest import MAX_PLAN_TASKS, ingest_plan, validate_ingest_plan
+from ...application import IngestPlanRequest, ingest_plan_service
+from ...ingest import MAX_PLAN_TASKS
+from ..security import validate_db_path
 
 
 def handle_ingest_plan(
@@ -26,28 +28,38 @@ def handle_ingest_plan(
             "error": f"Plano excede o limite maximo de {MAX_PLAN_TASKS} tarefas",
         }), True
 
-    db_path = arguments.get("db") or default_db
-    if not db_path or not isinstance(db_path, str):
+    correlation_id = arguments.get("correlation_id")
+    if not isinstance(correlation_id, str) or not correlation_id.strip():
         return json.dumps({
             "status": "error",
-            "error": "Caminho do banco SQLite nao informado",
+            "error": "Argumento 'correlation_id' e obrigatorio para tools mutaveis",
         }), True
 
-    try:
-        validated = validate_ingest_plan({"schema_version": "1", "tasks": tasks})
-    except ValueError as exc:
-        return json.dumps({
-            "status": "error",
-            "error": f"Plano invalido: {exc}",
-        }, ensure_ascii=False), True
+    db_path = arguments.get("db") or default_db
+    db_err = validate_db_path(db_path)
+    if db_err is not None or not isinstance(db_path, str):
+        return json.dumps({"status": "error", "error": db_err or "Caminho invalido"}), True
 
-    try:
-        result = ingest_plan(validated, db_path=db_path)
-    except Exception as exc:
-        return json.dumps({
-            "status": "error",
-            "error": f"Falha ao ingerir plano: {exc}",
-        }, ensure_ascii=False), True
+    service_result = ingest_plan_service(
+        IngestPlanRequest(tasks=tasks, db_path=db_path, source="mcp")
+    )
+    payload: dict[str, Any] = dict(service_result.payload)
 
-    is_error = result["error"] > 0
-    return json.dumps(result, ensure_ascii=False), is_error
+    if service_result.error_kind is not None and "total" not in payload:
+        if service_result.error_kind == "validation":
+            error_msg = f"Plano invalido: {service_result.error}"
+        elif service_result.error_kind == "unexpected":
+            error_msg = service_result.error or "Falha ao ingerir plano"
+            if not error_msg.startswith("Falha ao ingerir plano"):
+                error_msg = f"Falha ao ingerir plano: {error_msg}"
+        else:
+            error_msg = service_result.error or "Erro ao ingerir plano"
+        return json.dumps({"status": "error", "error": error_msg}, ensure_ascii=False), True
+
+    payload["schema_version"] = "1.0"
+    is_error = (
+        payload.get("status") == "error"
+        or int(payload.get("error", 0)) > 0
+        or bool(payload.get("rolled_back", False))
+    )
+    return json.dumps(payload, ensure_ascii=False), is_error

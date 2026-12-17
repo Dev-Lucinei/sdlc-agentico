@@ -22,7 +22,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import generate_painel_status as gps  # noqa: E402
 
 DECISIONS_MD = REPO_ROOT / ".agents" / "DECISIONS.md"
-DECISIONS_DIR = REPO_ROOT / ".agents" / "decisions"
+DECISIONS_DIR = REPO_ROOT / "docs" / "archive" / "decisions"
 PAINEL_JSON = REPO_ROOT / ".agents" / "schemas" / "painel-status.json"
 
 
@@ -117,7 +117,7 @@ def test_max_dec_number_diretorio_vazio(tmp_path: Path) -> None:
 
 def test_max_dec_number_real() -> None:
     if not DECISIONS_DIR.exists():
-        pytest.skip("Diretório .agents/decisions não encontrado")
+        pytest.skip("Diretório docs/archive/decisions não encontrado")
     num = gps._max_dec_number(DECISIONS_DIR)
     assert num >= 1
 
@@ -435,3 +435,134 @@ def test_real_generate_check_passaria_apos_geracao(tmp_path: Path) -> None:
 # Import necessário para test_parse_decisions_index_real
 # ---------------------------------------------------------------------------
 import re  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# DEC-046 derivação determinística (plano v3.1)
+# ---------------------------------------------------------------------------
+
+
+def _dec046_rows() -> list[dict[str, str]]:
+    return [
+        {
+            "id": "DEC-001",
+            "data": "2026-01-01",
+            "titulo": "Decisão um",
+            "classe": "C",
+            "status": "vigente",
+            "superseded_by": "—",
+        },
+        {
+            "id": "DEC-046",
+            "data": "2026-11-29",
+            "titulo": "Desbloqueio Trilha C",
+            "classe": "C",
+            "status": "vigente (Classe C)",
+            "superseded_by": "—",
+        },
+    ]
+
+
+def _write_dec046_fixture(tmp_path: Path) -> tuple[Path, Path]:
+    md = tmp_path / "DECISIONS.md"
+    md.write_text(
+        """---
+title: DECISIONS test
+---
+## Índice (DEC-001…DEC-046)
+
+| ID | Data | Título | Classe | Status | superseded_by |
+|---|---|---|---|---|---|
+| DEC-001 | 2026-01-01 | Decisão um | C | vigente | — |
+| DEC-046 | 2026-11-29 | Desbloqueio Trilha C | C | vigente (Classe C) | — |
+""",
+        encoding="utf-8",
+    )
+    d = tmp_path / "decisions"
+    d.mkdir()
+    for i in (1, 46):
+        (d / f"DEC-{i:03d}-slug.md").write_text(f"# DEC-{i:03d}\n", encoding="utf-8")
+    return md, d
+
+
+def test_sem_dec046_comportamento_atual(
+    valid_decisions_md: Path, valid_decisions_dir: Path, tmp_out: Path
+) -> None:
+    """Caso 138: sem DEC-046, aggregation_status/lacunas/decisoes_pendentes idênticos ao atual."""
+    rc = gps.generate(
+        decisions_md=valid_decisions_md,
+        decisions_dir=valid_decisions_dir,
+        out_path=tmp_out,
+        check_mode=False,
+    )
+    assert rc == 0
+    data = json.loads(tmp_out.read_text(encoding="utf-8"))
+    assert data["aggregation_status"] == {
+        "phase": "F-ÚNICO-2 (Evolução) em andamento",
+        "baseline": "publicada (DEC-024)",
+        "fase1": "done",
+        "e1_e3": "approved (DEC-030, Classe C)",
+        "e4": "nao-aprovado",
+    }
+    assert data["lacunas_consolidadas"] == []
+    assert data["decisoes_pendentes"] == []
+
+
+def test_com_dec046_derivacao_deterministica(tmp_path: Path) -> None:
+    """Caso 139: com DEC-046 vigente, deriva campos conforme plano §3."""
+    md, d = _write_dec046_fixture(tmp_path)
+    out = tmp_path / "painel-status.json"
+    rc = gps.generate(decisions_md=md, decisions_dir=d, out_path=out, check_mode=False)
+    assert rc == 0
+    data = json.loads(out.read_text(encoding="utf-8"))
+
+    assert data["aggregation_status"]["kpis"] == (
+        "aprovados_minimos (DEC-046, Classe C — contrato ADR-009; "
+        "telemetria local; KPIs humanos null até schema estruturado)"
+    )
+    assert data["aggregation_status"]["g3"] == (
+        "criterio_e_dod_accepted (ADR-009, DEC-046); marco_verde_nao_declarado"
+    )
+    lacunas = data["lacunas_consolidadas"]
+    assert any("lac_idemp_02_05_RESOLVIDA (DEC-046" in x for x in lacunas)
+    assert any("kpis_minimos_APROVADOS_CONTRATO (DEC-046" in x for x in lacunas)
+    assert any("criterio_completed_ADR_009_ACCEPTED (DEC-046" in x for x in lacunas)
+    assert any("e4_nao_aprovado" in x for x in lacunas)
+    assert any("g3_nao_declarado" in x for x in lacunas)
+    assert any("capacidade_tracking" in x and "CR-010-C" in x for x in lacunas)
+
+    pendentes = data["decisoes_pendentes"]
+    assert "adocao_ferramenta_tracking_escala (CR-010-C — Classe C pendente)" in pendentes
+    assert "e4_aceite_valor (E4 NÃO aprovado — DEC-030/DEC-046 4B)" in pendentes
+    assert not any("kpis_instrumentaveis" in x for x in pendentes)
+    assert not any("lac_idemp_02_05" in x and "RESOLVIDA" not in x for x in pendentes)
+    assert not any("promocao_criterio_completed_draft" in x for x in pendentes)
+
+
+def test_com_dec046_retrocompat_json_existente(tmp_path: Path) -> None:
+    """Caso 140: JSON existente sem campos novos não quebra; --check após regeneração."""
+    md, d = _write_dec046_fixture(tmp_path)
+    out = tmp_path / "painel-status.json"
+    # JSON legado sem campos novos de DEC-046
+    out.write_text(
+        json.dumps(
+            {
+                "derived": True,
+                "derivation_note": "old",
+                "aggregation_status": {"phase": "old"},
+                "decisions_log": "DEC-046",
+                "lacunas_consolidadas": ["old"],
+                "decisoes_pendentes": ["old"],
+                "no_go_flags": [],
+                "proxima_acao_recomendada": "DEC-046",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    rc = gps.generate(decisions_md=md, decisions_dir=d, out_path=out, check_mode=False)
+    assert rc == 0
+    rc_check = gps.generate(decisions_md=md, decisions_dir=d, out_path=out, check_mode=True)
+    assert rc_check == 0
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["aggregation_status"]["kpis"].startswith("aprovados_minimos (DEC-046")

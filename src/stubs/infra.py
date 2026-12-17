@@ -1,4 +1,13 @@
-"""Stubs de infraestrutura local (SQLite descartavel + pyproject.toml ficticio)."""
+"""Stubs de infraestrutura local — SQLite descartável + pyproject.toml fictício (DEC-045/T12).
+
+Consumido por:
+- ``tests/test_coverage_boost.py`` (``from src.stubs.infra import ...``)
+- ``tests/test_phase1_langgraph.py`` (``from src.stubs import ...``)
+
+NÃO é parte do domínio da aplicação. Mantido em ``src/stubs/`` para permitir
+imports diretos nos testes sem PYTHONPATH adicional.
+NÃO mover para tests/support/ sem refatorar os imports nos testes acima.
+"""
 
 from __future__ import annotations
 

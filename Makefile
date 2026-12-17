@@ -4,7 +4,7 @@
 
 PYTHON ?= python3
 
-.PHONY: lint typecheck test build audit audit-g2
+.PHONY: lint typecheck test build audit audit-g2 painel-check painel-gen
 
 lint:
 	ruff check .
@@ -28,11 +28,15 @@ build:
 	@echo "build: placeholder documental — repositório documental; nenhuma build executável."
 	@echo "G0-G3 aplicam-se ao projeto-alvo quando definido (D-V0-01/D-V0-06)."
 
-audit: ## Roda G0-G3 + verifica pyproject.toml (fail-closed: exit_code 6 se ausente)
+audit: ## Roda G0-G3 + verifica pyproject.toml e jsonschema (fail-closed: exit_code 6 se ausente)
 	@if [ ! -f pyproject.toml ]; then \
 		echo "audit: pyproject.toml ausente — fail-closed (exit_code 6)"; \
 		exit 6; \
 	fi
+	@$(PYTHON) -c "import jsonschema" >/dev/null 2>&1 || { \
+		echo "audit: jsonschema não instalado: impossível validar — fail-closed (exit_code 6)" >&2; \
+		exit 6; \
+	}
 	$(MAKE) lint
 	$(MAKE) typecheck
 	$(MAKE) test
@@ -60,3 +64,9 @@ audit-g2: ## G2 (DEC-032 F2.1-téc): ruff + mypy + pytest c/ cobertura >= fail_u
 	echo "audit-g2: [4/4] SAST básico (ruff --select S src/)"; \
 	ruff check --select S src/ || exit $$?; \
 	echo "audit-g2: G2 concluído (lint+typecheck+testes verdes; cobertura >= $$FAIL_UNDER; SAST S limpo/documentado)."
+
+painel-check: ## Verifica drift entre DECISIONS.md e .agents/schemas/painel-status.json
+	$(PYTHON) tools/generate_painel_status.py --check
+
+painel-gen: ## Regenera .agents/schemas/painel-status.json a partir de DECISIONS.md
+	$(PYTHON) tools/generate_painel_status.py

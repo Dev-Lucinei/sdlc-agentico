@@ -14,7 +14,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-from src.persistence import PersistenceDB, TaskIdempotencyConflict
+from .persistence import PersistenceDB, TaskIdempotencyConflict
 
 MAX_PLAN_TASKS = 500
 VALID_AUTONOMY_CLASSES = ("A", "B", "C")

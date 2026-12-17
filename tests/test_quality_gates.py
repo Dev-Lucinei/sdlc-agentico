@@ -2,7 +2,23 @@
 
 from __future__ import annotations
 
-from src.quality_gates import MAX_CRITICAL_ERRORS, MIN_COVERAGE_PERCENT, QualityGate
+from pathlib import Path
+
+from src.quality_gates import (
+    MAX_CRITICAL_ERRORS,
+    MIN_COVERAGE_PERCENT,
+    QualityGate,
+    load_fail_under,
+)
+
+
+def test_load_fail_under_reads_pyproject_and_fallbacks(tmp_path: Path) -> None:
+    assert load_fail_under() == 80.0
+    missing = tmp_path / "missing.toml"
+    assert load_fail_under(missing) == 80.0
+    custom = tmp_path / "custom.toml"
+    custom.write_text("[tool.coverage.report]\nfail_under = 85\n", encoding="utf-8")
+    assert load_fail_under(custom) == 85.0
 
 
 def test_quality_gate_class_delegates_to_quality_gate() -> None:
